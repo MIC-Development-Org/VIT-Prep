@@ -2,7 +2,7 @@ import { neon } from '@neondatabase/serverless';
 import { drizzle } from 'drizzle-orm/neon-http';
 import * as schema from '../src/db/schema.ts';
 import { desc, eq } from 'drizzle-orm';
-import { canAdminister, canModerate, canUpload, hasMinimumRole } from '../src/lib/permissions.ts';
+import { canAdminister, canModerate, canUpload } from '../src/lib/permissions.ts';
 
 if (!process.env.DATABASE_URL) {
   try {

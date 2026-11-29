@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getAuthenticatedUser } from '@/lib/auth';
+import { isValidRole } from '@/lib/permissions';
 import { createUser, getUserByEmail, getUserById, updateUserProfile } from '@/lib/users';
 
 /**
@@ -108,9 +109,7 @@ export async function POST(request: Request) {
       email,
       regNo: typeof regNo === 'string' ? regNo : undefined,
       department: typeof department === 'string' ? department : undefined,
-      role: typeof role === 'string' && ['student', 'contributor', 'moderator', 'admin'].includes(role)
-        ? (role as any)
-        : 'student',
+      role: isValidRole(role) ? role : 'student',
       image: typeof image === 'string' ? image : undefined,
     });
 
