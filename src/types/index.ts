@@ -1,5 +1,20 @@
 export type UserRole = 'student' | 'contributor' | 'moderator' | 'admin';
 
+export interface UserProfile {
+  id: string;
+  name: string;
+  email: string;
+  emailVerified?: Date | string | null;
+  image?: string | null;
+  regNo?: string | null;
+  department?: string | null;
+  role: UserRole;
+  reputation: number;
+  isVerified: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export type ResourceType = 'Notes' | 'PPT' | 'Tutorial Sheet' | 'PYQ';
 
 export type ResourceStatus = 'PENDING' | 'APPROVED' | 'CHANGES_REQUESTED' | 'REJECTED';

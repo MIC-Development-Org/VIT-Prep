@@ -1,7 +1,7 @@
 import 'server-only';
 
-import { drizzle } from 'drizzle-orm/postgres-js';
-import postgres from 'postgres';
+import { neon } from '@neondatabase/serverless';
+import { drizzle } from 'drizzle-orm/neon-http';
 import * as schema from './schema';
 
 let db: ReturnType<typeof drizzle<typeof schema>> | undefined;
@@ -13,11 +13,7 @@ export function getDb() {
       throw new Error('DATABASE_URL is not configured.');
     }
 
-    const sql = postgres(databaseUrl, {
-      ssl: 'require',
-      max: 1,
-      prepare: false,
-    });
+    const sql = neon(databaseUrl);
     db = drizzle(sql, { schema });
   }
 
