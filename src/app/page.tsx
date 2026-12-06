@@ -7,9 +7,11 @@ import {
   Resource,
   ModerationLog,
   ReviewInvitation,
+  ResourceSourceFilter,
   UserReport,
 } from '@/types';
 import {
+  INITIAL_RESOURCES,
   INITIAL_SUBJECTS,
 } from '@/data/mockData';
 import { Navbar } from '@/components/Navbar';
@@ -119,9 +121,11 @@ export default function Home() {
   const [currentRole, setCurrentRole] = useState<UserRole | null>(null);
   const [currentUserName, setCurrentUserName] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<'browse' | 'my-uploads' | 'moderator' | 'admin'>('browse');
+  const [resourceSourceFilter, setResourceSourceFilter] =
+    useState<ResourceSourceFilter>('all');
 
   const [subjects, setSubjects] = useState<Subject[]>(INITIAL_SUBJECTS);
-  const [resources, setResources] = useState<Resource[]>([]);
+  const [resources, setResources] = useState<Resource[]>(INITIAL_RESOURCES);
   const [resourceLoadError, setResourceLoadError] = useState<string | null>(null);
   const [moderationError, setModerationError] = useState<string | null>(null);
   const [moderationLogs, setModerationLogs] = useState<ModerationLog[]>([]);
@@ -192,7 +196,10 @@ export default function Home() {
           throw new Error('Resource catalog returned invalid data.');
         }
         if (!active) return;
-        setResources(result);
+        setResources([
+          ...INITIAL_RESOURCES,
+          ...result.map((resource) => ({ ...resource, source: 's3' as const })),
+        ]);
         setResourceLoadError(null);
       })
       .catch((error: unknown) => {
@@ -291,7 +298,10 @@ export default function Home() {
     if (!response.ok || !Array.isArray(result) || !result.every(isResource)) {
       throw new Error('Unable to refresh the resource catalog.');
     }
-    setResources(result);
+    setResources([
+      ...INITIAL_RESOURCES,
+      ...result.map((resource) => ({ ...resource, source: 's3' as const })),
+    ]);
   };
 
   const refreshModerationLogs = async () => {
@@ -308,7 +318,7 @@ export default function Home() {
 
   // Handlers for Upload
   const handleUploadSuccess = (newResource: Resource) => {
-    setResources((prev) => [newResource, ...prev]);
+    setResources((prev) => [{ ...newResource, source: 's3' }, ...prev]);
     alert(`Draft saved: "${newResource.title}". Submit it for review from My Uploads when ready.`);
   };
 
@@ -812,6 +822,7 @@ export default function Home() {
                 <SubjectView
                   subject={selectedSubject}
                   resources={resources}
+                  resourceSourceFilter={resourceSourceFilter}
                   onBack={() => setSelectedSubject(null)}
                   onPreviewResource={setPreviewResource}
                   onReportResource={setReportingResource}
@@ -825,6 +836,8 @@ export default function Home() {
               <SemesterSelector
                 subjects={subjects}
                 resources={resources}
+                resourceSourceFilter={resourceSourceFilter}
+                onResourceSourceFilterChange={setResourceSourceFilter}
                 onSelectSubject={(subj) => setSelectedSubject(subj)}
                 searchQuery={searchQuery}
                 onSearchChange={setSearchQuery}

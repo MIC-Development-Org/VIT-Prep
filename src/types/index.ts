@@ -14,6 +14,9 @@ export type ResourceStatus =
 
 export type FileFormat = 'pdf' | 'pptx' | 'docx' | 'image';
 
+export type ResourceSource = 'mock' | 's3';
+export type ResourceSourceFilter = 'all' | ResourceSource;
+
 export interface SubjectModule {
   id: string;
   moduleNumber: number;
@@ -61,6 +64,7 @@ export interface Resource {
   canAssignReviewer?: boolean;
   canManageReviewers?: boolean;
   canRequestReviewer?: boolean;
+  source?: ResourceSource;
   hasPendingReviewerRequest?: boolean;
   pendingReviewerRequestId?: string;
   pendingReviewerRequestName?: string;

@@ -1,12 +1,19 @@
 'use client';
 
 import React, { useState } from 'react';
-import { Subject, Resource } from '@/types';
+import {
+  Subject,
+  Resource,
+  ResourceSourceFilter,
+} from '@/types';
+import { filterResourcesBySource } from '@/lib/resource-source';
 import { BookOpenIcon, CheckBadgeIcon, SparklesIcon, FilterIcon } from './icons';
 
 interface CourseCatalogProps {
   subjects: Subject[];
   resources: Resource[];
+  resourceSourceFilter: ResourceSourceFilter;
+  onResourceSourceFilterChange: (source: ResourceSourceFilter) => void;
   onSelectSubject: (subject: Subject) => void;
   searchQuery: string;
   onSearchChange: (query: string) => void;
@@ -15,6 +22,8 @@ interface CourseCatalogProps {
 export function SemesterSelector({
   subjects,
   resources,
+  resourceSourceFilter,
+  onResourceSourceFilterChange,
   onSelectSubject,
   searchQuery,
   onSearchChange,
@@ -32,8 +41,34 @@ export function SemesterSelector({
     { id: 'SCE', label: 'SCE (Civil)' },
   ];
 
+  const allApprovedResources = resources.filter(
+    (resource) => resource.status === 'APR' || resource.status === 'ARC',
+  );
+  const approvedResources = filterResourcesBySource(
+    allApprovedResources,
+    resourceSourceFilter,
+  );
+  const sourceOptions: { id: ResourceSourceFilter; label: string }[] = [
+    { id: 'all', label: `All files (${allApprovedResources.length})` },
+    {
+      id: 's3',
+      label: `S3 files (${allApprovedResources.filter((r) => r.source === 's3').length})`,
+    },
+    {
+      id: 'mock',
+      label: `Demo files (${allApprovedResources.filter((r) => r.source === 'mock').length})`,
+    },
+  ];
+
   // Filter subjects based on search query and school filter
   const filteredSubjects = subjects.filter((subject) => {
+    if (
+      resourceSourceFilter !== 'all' &&
+      !approvedResources.some((resource) => resource.subjectId === subject.id)
+    ) {
+      return false;
+    }
+
     const matchesQuery =
       searchQuery.trim() === '' ||
       subject.code.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -56,8 +91,8 @@ export function SemesterSelector({
   // Sorting
   const sortedSubjects = [...filteredSubjects].sort((a, b) => {
     if (sortBy === 'papers') {
-      const countA = resources.filter((r) => r.subjectId === a.id).length;
-      const countB = resources.filter((r) => r.subjectId === b.id).length;
+      const countA = approvedResources.filter((r) => r.subjectId === a.id).length;
+      const countB = approvedResources.filter((r) => r.subjectId === b.id).length;
       return countB - countA;
     }
     if (sortBy === 'code') {
@@ -113,6 +148,25 @@ export function SemesterSelector({
 
         {/* Decorative Grid BG */}
         <div className="absolute -right-10 -bottom-10 h-64 w-64 rounded-full bg-blue-500/20 blur-3xl pointer-events-none"></div>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-1.5 rounded-2xl border border-slate-200 bg-white p-3.5">
+        <span className="mr-1 flex items-center gap-1 text-xs font-semibold text-slate-400">
+          <FilterIcon className="h-3.5 w-3.5" /> File source:
+        </span>
+        {sourceOptions.map((option) => (
+          <button
+            key={option.id}
+            onClick={() => onResourceSourceFilterChange(option.id)}
+            className={`rounded-xl px-3 py-1.5 text-xs font-semibold transition-all ${
+              resourceSourceFilter === option.id
+                ? 'bg-blue-600 text-white shadow-xs'
+                : 'bg-slate-50 text-slate-600 hover:bg-slate-100'
+            }`}
+          >
+            {option.label}
+          </button>
+        ))}
       </div>
 
       {/* School / Department Filter Bar */}
@@ -172,7 +226,9 @@ export function SemesterSelector({
             </div>
             <h3 className="mt-3 text-sm font-semibold text-slate-900">No courses found</h3>
             <p className="mt-1 text-xs text-slate-500 max-w-sm mx-auto">
-              Try searching with another course code or switch schools.
+              {resourceSourceFilter === 's3'
+                ? 'No S3-backed files are currently available for the selected filters.'
+                : 'Try searching with another course code or switch schools.'}
             </p>
           </div>
         ) : (
@@ -181,7 +237,9 @@ export function SemesterSelector({
               const subjectResources = resources.filter(
                 (r) =>
                   r.subjectId === subject.id &&
-                  (r.status === 'APR' || r.status === 'ARC')
+                  (r.status === 'APR' || r.status === 'ARC') &&
+                  (resourceSourceFilter === 'all' ||
+                    r.source === resourceSourceFilter)
               );
               const cat1Count = subjectResources.filter((r) => r.academicYear?.includes('CAT 1')).length;
               const cat2Count = subjectResources.filter((r) => r.academicYear?.includes('CAT 2')).length;

@@ -9,7 +9,7 @@
     "lint": "eslint",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
-    "test:authorization": "tsx --test tests/worker-authorization.test.ts tests/worker-authorization.integration.test.ts tests/guest-identity.test.ts tests/schema.test.ts tests/resource-url.test.ts tests/resource-access.test.ts"
+    "test:authorization": "tsx --test tests/worker-authorization.test.ts tests/worker-authorization.integration.test.ts tests/guest-identity.test.ts tests/schema.test.ts tests/resource-url.test.ts tests/resource-access.test.ts tests/resource-source.test.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1162.0",

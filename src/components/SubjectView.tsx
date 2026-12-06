@@ -1,8 +1,14 @@
 'use client';
 
 import React, { useState } from 'react';
-import { Subject, Resource, ResourceType } from '@/types';
+import {
+  Subject,
+  Resource,
+  ResourceSourceFilter,
+  ResourceType,
+} from '@/types';
 import { isResourceId, resourceDownloadPath } from '@/lib/resource-url';
+import { filterResourcesBySource } from '@/lib/resource-source';
 import {
   FileTextIcon,
   CheckBadgeIcon,
@@ -16,6 +22,7 @@ import {
 interface SubjectViewProps {
   subject: Subject;
   resources: Resource[];
+  resourceSourceFilter: ResourceSourceFilter;
   onBack: () => void;
   onPreviewResource: (resource: Resource) => void;
   onReportResource: (resource: Resource) => void;
@@ -25,6 +32,7 @@ interface SubjectViewProps {
 export function SubjectView({
   subject,
   resources,
+  resourceSourceFilter,
   onBack,
   onPreviewResource,
   onReportResource,
@@ -36,7 +44,10 @@ export function SubjectView({
   const [selectedYear, setSelectedYear] = useState<string>('all');
 
   // Filter approved resources for this subject
-  const subjectResources = resources.filter(
+  const subjectResources = filterResourcesBySource(
+    resources,
+    resourceSourceFilter,
+  ).filter(
     (r) =>
       r.subjectId === subject.id &&
       (r.status === 'APR' || r.status === 'ARC')
@@ -311,6 +322,9 @@ export function SubjectView({
                         Verified
                       </span>
                     )}
+                    <span className="rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-semibold text-slate-500">
+                      {res.source === 'mock' ? 'Demo data' : 'S3 storage'}
+                    </span>
                   </div>
 
                   {/* Title & Description */}
@@ -374,8 +388,13 @@ export function SubjectView({
                   {/* Report Flag Button */}
                   <button
                     onClick={() => onReportResource(res)}
+                    disabled={res.source === 'mock'}
                     className="p-1.5 text-slate-400 hover:text-rose-600 rounded-lg hover:bg-rose-50 transition-colors"
-                    title="Report incorrect or inappropriate file"
+                    title={
+                      res.source === 'mock'
+                        ? 'Demo records cannot be reported.'
+                        : 'Report incorrect or inappropriate file'
+                    }
                   >
                     <FlagIcon className="w-4 h-4" />
                   </button>
