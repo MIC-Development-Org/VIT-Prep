@@ -1,0 +1,3 @@
+# Local-only placeholders. Replace with synthetic development credentials.
+B2_APPLICATION_KEY = "<local B2 application key>"
+VITPREP_AUTHORIZATION_TOKEN = "<local application authorization token>"

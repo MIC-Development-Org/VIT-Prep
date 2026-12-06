@@ -1,0 +1,26 @@
+{
+  "private": true,
+  "name": "cloudflare-b2",
+  "version": "1.2.0",
+  "description": "Provide access to a private Backblaze B2 bucket via a Cloudflare Worker",
+  "main": "index.js",
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "test": "node --test",
+    "check": "prettier --check index.js tests/worker.test.js package.json README.md docs/architecture.md docs/security.md && npm test",
+    "format": "prettier --write '**/*.{js,css,json,md}'"
+  },
+  "author": "Pat Patterson <pat@backblaze.com>",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22"
+  },
+  "devDependencies": {
+    "prettier": "^3.7.4",
+    "wrangler": "^4.123.0"
+  },
+  "dependencies": {
+    "aws4fetch": "^1.0.20"
+  }
+}

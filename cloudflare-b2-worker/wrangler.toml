@@ -1,0 +1,16 @@
+name = "vitprep-b2-worker"
+main = "index.js"
+compatibility_date = "2023-09-04"
+workers_dev = true
+
+[vars]
+B2_APPLICATION_KEY_ID = "<your B2 application key ID>"
+B2_ENDPOINT = "<your S3 endpoint, for example s3.us-west-001.backblazeb2.com>"
+BUCKET_NAME = "<your fixed private B2 bucket name>"
+ALLOW_LIST_BUCKET = "false"
+RCLONE_DOWNLOAD = "false"
+VITPREP_AUTHORIZATION_URL = "https://replace-with-app-domain.invalid/api/internal/worker/authorize"
+ALLOWED_HEADERS = ["range"]
+
+# Set B2_APPLICATION_KEY and VITPREP_AUTHORIZATION_TOKEN with Wrangler secrets.
+# Do not put either secret in this file.
