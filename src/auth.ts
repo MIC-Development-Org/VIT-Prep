@@ -1,9 +1,9 @@
 import { DrizzleAdapter } from '@auth/drizzle-adapter';
+import { sql } from 'drizzle-orm';
 import NextAuth from 'next-auth';
 import Google from 'next-auth/providers/google';
-import { authSessionsTable } from '@/db/auth-adapter-tables';
 import { getDb } from '@/db/client';
-import { accounts, users, verificationTokens } from '@/db/schema';
+import { accounts, sessions, users, verificationTokens } from '@/db/schema';
 
 function isInstitutionalEmail(email: unknown): email is string {
   if (typeof email !== 'string') return false;
@@ -18,7 +18,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth(() => ({
   adapter: DrizzleAdapter(getDb(), {
     usersTable: users,
     accountsTable: accounts,
-    sessionsTable: authSessionsTable,
+    sessionsTable: sessions,
     verificationTokensTable: verificationTokens,
   }),
   secret: process.env.AUTH_SECRET,
@@ -41,11 +41,21 @@ export const { handlers, auth, signIn, signOut } = NextAuth(() => ({
   ],
   callbacks: {
     async signIn({ account, profile }) {
-      return (
+      const emailAllowed =
         account?.provider === 'google' &&
         profile?.email_verified === true &&
         isInstitutionalEmail(profile.email)
-      );
+      if (!emailAllowed || typeof profile.email !== 'string') return false;
+
+      const [existingUser] = await getDb()
+        .select({ disabled: users.disabled })
+        .from(users)
+        .where(
+          sql`lower(${users.email}) = ${profile.email.trim().toLowerCase()}`,
+        )
+        .limit(1);
+
+      return !existingUser?.disabled;
     },
     async session({ session, user }) {
       if (session.user) {

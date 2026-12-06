@@ -16,7 +16,7 @@ export async function resolveRequesterIdentity(
   const session = await auth();
   if (session?.user?.id) {
     const [user] = await getDb()
-      .select({ id: users.id, disabled: users.disabled })
+      .select({ id: users.id, role: users.role, disabled: users.disabled })
       .from(users)
       .where(eq(users.id, session.user.id))
       .limit(1);

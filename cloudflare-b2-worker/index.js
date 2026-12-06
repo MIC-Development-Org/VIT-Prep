@@ -11,12 +11,20 @@ const UNSIGNABLE_HEADERS = [
   'if-range',
   'if-unmodified-since',
 ]
-const DOWNLOAD_PATH_PREFIX = '/api/upload/download/'
 const RESOURCE_ID_PATTERN =
   /^(?:\/api\/upload\/download|\/resources)\/([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})$/i
-const RESOURCE_VISIBILITIES = new Set(['PUBLIC', 'PRIVATE'])
+const RESOURCE_STATUSES = new Set([
+  'DFT',
+  'PND',
+  'APR',
+  'REJ',
+  'CHG',
+  'WDR',
+  'ARC',
+  'DEL',
+])
+const RESOURCE_VISIBILITIES = new Set(['UNP', 'PUB'])
 const RANGE_RETRY_ATTEMPTS = 3
-const PUBLIC_CACHE_CONTROL = 'public, max-age=0, s-maxage=3600'
 const PRIVATE_CACHE_CONTROL = 'private, no-store'
 
 function isPlaceholder(value) {
@@ -123,50 +131,7 @@ function getGuestSetCookie(headers) {
   return setCookie
 }
 
-function getApplicationOrigin(env) {
-  if (isPlaceholder(env.VITPREP_AUTHORIZATION_URL)) return null
-  try {
-    const url = new URL(env.VITPREP_AUTHORIZATION_URL)
-    if (url.protocol !== 'https:' || url.username || url.password) return null
-    return url.origin
-  } catch {
-    return null
-  }
-}
-
-async function forwardLegacyDownload(request, env) {
-  const origin = getApplicationOrigin(env)
-  if (!origin) {
-    return errorResponse(503, 'File delivery is not configured.')
-  }
-
-  const url = new URL(request.url)
-  url.protocol = 'https:'
-  url.hostname = new URL(origin).hostname
-  url.port = new URL(origin).port
-  url.username = ''
-  url.password = ''
-
-  const headers = new Headers(request.headers)
-  headers.delete('authorization')
-  headers.delete('host')
-
-  try {
-    return await fetch(
-      new Request(url, {
-        method: request.method,
-        headers,
-      }),
-    )
-  } catch {
-    return errorResponse(
-      502,
-      'Legacy file delivery is temporarily unavailable.',
-    )
-  }
-}
-
-async function authorizeResource(request, env, resourceId) {
+async function authorizeResource(request, env, resourceId, operation) {
   let authorizationUrl
   try {
     authorizationUrl = new URL(env.VITPREP_AUTHORIZATION_URL)
@@ -201,7 +166,7 @@ async function authorizeResource(request, env, resourceId) {
       headers,
       body: JSON.stringify({
         resourceId,
-        operation: 'file-delivery',
+        operation,
         method: request.method,
       }),
       redirect: 'error',
@@ -251,8 +216,11 @@ async function authorizeResource(request, env, resourceId) {
     typeof authorization.resourceId !== 'string' ||
     authorization.resourceId.toLowerCase() !== resourceId.toLowerCase() ||
     !isValidObjectKey(authorization.objectKey) ||
-    authorization.status !== 'APPROVED' ||
+    !RESOURCE_STATUSES.has(authorization.status) ||
     !RESOURCE_VISIBILITIES.has(authorization.visibility) ||
+    (['APR', 'ARC'].includes(authorization.status)
+      ? authorization.visibility !== 'PUB'
+      : authorization.visibility !== 'UNP') ||
     typeof authorization.contentType !== 'string' ||
     !/^[a-z0-9!#$&^_.+-]+\/[a-z0-9!#$&^_.+-]+$/i.test(
       authorization.contentType,
@@ -260,7 +228,7 @@ async function authorizeResource(request, env, resourceId) {
     !Number.isSafeInteger(authorization.contentLength) ||
     authorization.contentLength < 1 ||
     authorization.cacheClassification !==
-      (authorization.visibility === 'PUBLIC' ? 'PUBLIC' : 'PRIVATE')
+      (['APR', 'ARC'].includes(authorization.status) ? 'PUBLIC' : 'PRIVATE')
   ) {
     return { error: errorResponse(404, 'File not found.') }
   }
@@ -270,8 +238,12 @@ async function authorizeResource(request, env, resourceId) {
     contentType: authorization.contentType,
     contentLength: authorization.contentLength,
     isPublicApproved:
-      authorization.status === 'APPROVED' &&
-      authorization.visibility === 'PUBLIC',
+      ['APR', 'ARC'].includes(authorization.status) &&
+      authorization.visibility === 'PUB',
+    contentDisposition:
+      operation === 'DW' || authorization.contentType !== 'application/pdf'
+        ? 'attachment'
+        : 'inline',
     guestCookie: getGuestSetCookie(response.headers),
   }
 }
@@ -291,22 +263,20 @@ function createB2Url(requestUrl, env, objectKey) {
 
 function addCachePolicy(
   response,
-  isPublicApproved,
+  _isPublicApproved,
   requestMethod,
   fileMetadata,
   isRangeRequest,
   guestCookie,
 ) {
   const headers = new Headers(response.headers)
-  const cacheControl =
-    isPublicApproved && !guestCookie
-      ? PUBLIC_CACHE_CONTROL
-      : PRIVATE_CACHE_CONTROL
+  const cacheControl = PRIVATE_CACHE_CONTROL
   headers.set('Cache-Control', cacheControl)
   headers.set('CDN-Cache-Control', cacheControl)
   headers.set('Cloudflare-CDN-Cache-Control', cacheControl)
   headers.set('X-Content-Type-Options', 'nosniff')
   headers.set('Content-Type', fileMetadata.contentType)
+  headers.set('Content-Disposition', fileMetadata.contentDisposition)
   if (guestCookie) headers.set('Set-Cookie', guestCookie)
   if (!isRangeRequest && !headers.has('Content-Length')) {
     headers.set('Content-Length', String(fileMetadata.contentLength))
@@ -366,14 +336,12 @@ function sanitizeB2Response(
   )
 }
 
-function privateFetchOptions(isPublicApproved) {
-  return isPublicApproved
-    ? undefined
-    : { cf: { cacheTtl: 0, cacheEverything: false } }
+function privateFetchOptions() {
+  return { cf: { cacheTtl: 0, cacheEverything: false } }
 }
 
-async function fetchB2(signedRequest, requestMethod, isPublicApproved) {
-  const options = privateFetchOptions(isPublicApproved)
+async function fetchB2(signedRequest, requestMethod) {
+  const options = privateFetchOptions()
   const range = signedRequest.headers.has('range')
 
   if (!range) {
@@ -438,20 +406,29 @@ export async function handleRequest(request, env) {
   }
 
   const requestUrl = new URL(request.url)
-  if (requestUrl.search) return errorResponse(404, 'File not found.')
+  const searchEntries = [...requestUrl.searchParams.entries()]
+  const operation =
+    searchEntries.length === 0
+      ? 'PV'
+      : searchEntries.length === 1 &&
+          searchEntries[0][0] === 'operation' &&
+          searchEntries[0][1] === 'DW'
+        ? 'DW'
+        : null
+  if (!operation) return errorResponse(404, 'File not found.')
   const resourceId = getResourceId(requestUrl.pathname)
-  if (!resourceId) {
-    if (requestUrl.pathname.startsWith(DOWNLOAD_PATH_PREFIX)) {
-      return forwardLegacyDownload(request, env)
-    }
-    return errorResponse(404, 'File not found.')
-  }
+  if (!resourceId) return errorResponse(404, 'File not found.')
 
   if (!isValidConfiguration(env)) {
     return errorResponse(503, 'File delivery is not configured.')
   }
 
-  const authorization = await authorizeResource(request, env, resourceId)
+  const authorization = await authorizeResource(
+    request,
+    env,
+    resourceId,
+    operation,
+  )
   if (authorization.error) return authorization.error
 
   const url = createB2Url(request.url, env, authorization.objectKey)
@@ -470,11 +447,7 @@ export async function handleRequest(request, env) {
       method: 'GET',
       headers: filterHeaders(requestHeaders, env),
     })
-    response = await fetchB2(
-      signedRequest,
-      request.method,
-      authorization.isPublicApproved,
-    )
+    response = await fetchB2(signedRequest, request.method)
   } catch {
     console.error('B2 file retrieval failed.')
     return errorResponse(502, 'File could not be retrieved.')

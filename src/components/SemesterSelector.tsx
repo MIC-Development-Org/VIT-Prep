@@ -179,7 +179,9 @@ export function SemesterSelector({
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             {sortedSubjects.map((subject) => {
               const subjectResources = resources.filter(
-                (r) => r.subjectId === subject.id && r.status === 'APPROVED'
+                (r) =>
+                  r.subjectId === subject.id &&
+                  (r.status === 'APR' || r.status === 'ARC')
               );
               const cat1Count = subjectResources.filter((r) => r.academicYear?.includes('CAT 1')).length;
               const cat2Count = subjectResources.filter((r) => r.academicYear?.includes('CAT 2')).length;

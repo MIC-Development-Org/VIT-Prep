@@ -5,10 +5,8 @@ import { Resource, ModerationLog, UserReport } from '@/types';
 import {
   ShieldCheckIcon,
   CheckBadgeIcon,
-  FileTextIcon,
   EyeIcon,
   CloseIcon,
-  FlagIcon,
 } from './icons';
 
 interface ModeratorQueueProps {
@@ -20,6 +18,17 @@ interface ModeratorQueueProps {
   onRequestChanges: (resourceId: string, notes: string) => void;
   onPreviewResource: (resource: Resource) => void;
   onResolveReport: (reportId: string) => void;
+  onFlagReport: (reportId: string) => void;
+  onClaimReview: (resourceId: string) => void;
+  onAssignReviewer: (
+    resourceId: string,
+    email: string,
+    reassign: boolean,
+  ) => void;
+  onApproveReviewerRequest: (
+    resourceId: string,
+    assignmentId: string,
+  ) => void;
 }
 
 export function ModeratorQueue({
@@ -31,6 +40,10 @@ export function ModeratorQueue({
   onRequestChanges,
   onPreviewResource,
   onResolveReport,
+  onFlagReport,
+  onClaimReview,
+  onAssignReviewer,
+  onApproveReviewerRequest,
 }: ModeratorQueueProps) {
   const [activeTab, setActiveTab] = useState<'pending' | 'logs' | 'reports'>('pending');
   const [rejectingResourceId, setRejectingResourceId] = useState<string | null>(null);
@@ -38,8 +51,9 @@ export function ModeratorQueue({
   const [requestingResourceId, setRequestingResourceId] = useState<string | null>(null);
   const [changeNotes, setChangeNotes] = useState<string>('');
   const [subjectFilter, setSubjectFilter] = useState<string>('all');
+  const [reviewerEmails, setReviewerEmails] = useState<Record<string, string>>({});
 
-  const pendingResources = resources.filter((r) => r.status === 'PENDING');
+  const pendingResources = resources.filter((r) => r.status === 'PND');
 
   const uniqueSubjects = Array.from(
     new Set(pendingResources.map((r) => r.subjectCode))
@@ -206,41 +220,94 @@ export function ModeratorQueue({
                     </div>
                   </div>
 
-                  {/* Moderator Action Buttons */}
+                  {/* Reviewer and moderator actions */}
                   <div className="flex flex-wrap items-center gap-2 border-t md:border-t-0 md:border-l border-slate-100 pt-3 md:pt-0 md:pl-5">
-                    {/* Preview Button */}
-                    <button
-                      onClick={() => onPreviewResource(res)}
-                      className="inline-flex items-center gap-1.5 rounded-xl bg-slate-100 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-200 transition-colors"
-                    >
-                      <EyeIcon className="w-4 h-4 text-slate-500" />
-                      Inspect File
-                    </button>
-
-                    {/* Approve Button */}
-                    <button
-                      onClick={() => onApprove(res.id)}
-                      className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white shadow-xs hover:bg-emerald-700 transition-colors"
-                    >
-                      <CheckBadgeIcon className="w-4 h-4" />
-                      Approve & Verify
-                    </button>
-
-                    {/* Request Changes */}
-                    <button
-                      onClick={() => setRequestingResourceId(res.id)}
-                      className="inline-flex items-center gap-1.5 rounded-xl bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-800 border border-amber-200 hover:bg-amber-100 transition-colors"
-                    >
-                      Request Edits
-                    </button>
-
-                    {/* Reject Button (mandatory reason) */}
-                    <button
-                      onClick={() => setRejectingResourceId(res.id)}
-                      className="inline-flex items-center gap-1.5 rounded-xl bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700 border border-rose-200 hover:bg-rose-100 transition-colors"
-                    >
-                      Reject
-                    </button>
+                    {res.canClaimReview && (
+                      <button
+                        onClick={() => onClaimReview(res.id)}
+                        className="rounded-xl bg-purple-700 px-3 py-2 text-xs font-semibold text-white hover:bg-purple-800"
+                      >
+                        Claim review
+                      </button>
+                    )}
+                    {res.activeReviewerName && !res.canReview && (
+                      <span className="text-xs text-slate-500">
+                        Assigned to {res.activeReviewerName}
+                      </span>
+                    )}
+                    {res.canManageReviewers && (
+                      <div className="flex items-center gap-1">
+                        <input
+                          type="email"
+                          value={reviewerEmails[res.id] ?? ''}
+                          onChange={(event) =>
+                            setReviewerEmails((previous) => ({
+                              ...previous,
+                              [res.id]: event.target.value,
+                            }))
+                          }
+                          placeholder="Reviewer institutional email"
+                          className="w-48 rounded-lg border border-slate-300 px-2 py-1.5 text-xs"
+                        />
+                        <button
+                          onClick={() =>
+                            onAssignReviewer(
+                              res.id,
+                              reviewerEmails[res.id]?.trim() ?? '',
+                              Boolean(res.activeReviewerName),
+                            )
+                          }
+                          disabled={!reviewerEmails[res.id]?.trim()}
+                          className="rounded-lg border border-purple-300 px-2 py-1.5 text-xs font-semibold text-purple-800 disabled:opacity-50"
+                        >
+                          {res.activeReviewerName ? 'Reassign' : 'Assign'}
+                        </button>
+                      </div>
+                    )}
+                    {res.pendingReviewerRequestId && (
+                      <button
+                        onClick={() =>
+                          onApproveReviewerRequest(
+                            res.id,
+                            res.pendingReviewerRequestId!,
+                          )
+                        }
+                        className="rounded-lg border border-amber-300 px-2 py-1.5 text-xs font-semibold text-amber-800"
+                      >
+                        Invite requested {res.pendingReviewerRequestName}
+                      </button>
+                    )}
+                    {res.canReview && (
+                      <>
+                        <button
+                          onClick={() => onPreviewResource(res)}
+                          disabled={!res.canPreview}
+                          className="inline-flex items-center gap-1.5 rounded-xl bg-slate-100 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-200 disabled:opacity-50 transition-colors"
+                        >
+                          <EyeIcon className="w-4 h-4 text-slate-500" />
+                          Inspect File
+                        </button>
+                        <button
+                          onClick={() => onApprove(res.id)}
+                          className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white shadow-xs hover:bg-emerald-700 transition-colors"
+                        >
+                          <CheckBadgeIcon className="w-4 h-4" />
+                          Approve & Verify
+                        </button>
+                        <button
+                          onClick={() => setRequestingResourceId(res.id)}
+                          className="inline-flex items-center gap-1.5 rounded-xl bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-800 border border-amber-200 hover:bg-amber-100 transition-colors"
+                        >
+                          Request Edits
+                        </button>
+                        <button
+                          onClick={() => setRejectingResourceId(res.id)}
+                          className="inline-flex items-center gap-1.5 rounded-xl bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700 border border-rose-200 hover:bg-rose-100 transition-colors"
+                        >
+                          Reject
+                        </button>
+                      </>
+                    )}
                   </div>
                 </div>
               ))}
@@ -281,12 +348,20 @@ export function ModeratorQueue({
                       Resolved
                     </span>
                   ) : (
-                    <button
-                      onClick={() => onResolveReport(rep.id)}
-                      className="rounded-xl bg-slate-900 text-white px-3.5 py-1.5 text-xs font-semibold hover:bg-slate-800"
-                    >
-                      Mark Resolved
-                    </button>
+                    <div className="flex gap-2">
+                      <button
+                        onClick={() => onFlagReport(rep.id)}
+                        className="rounded-xl bg-rose-600 text-white px-3.5 py-1.5 text-xs font-semibold hover:bg-rose-700"
+                      >
+                        Flag &amp; hide
+                      </button>
+                      <button
+                        onClick={() => onResolveReport(rep.id)}
+                        className="rounded-xl bg-slate-900 text-white px-3.5 py-1.5 text-xs font-semibold hover:bg-slate-800"
+                      >
+                        Mark Resolved
+                      </button>
+                    </div>
                   )}
                 </div>
               </div>

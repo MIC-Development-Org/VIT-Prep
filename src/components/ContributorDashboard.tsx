@@ -1,7 +1,7 @@
 'use client';
 
-import React from 'react';
-import { Resource } from '@/types';
+import React, { useState } from 'react';
+import { Resource, ResourceReviewEvent, ReviewInvitation } from '@/types';
 import {
   CheckBadgeIcon,
   UploadCloudIcon,
@@ -9,34 +9,152 @@ import {
   EyeIcon,
 } from './icons';
 
+const RESOURCE_STATUSES = [
+  'DFT',
+  'PND',
+  'APR',
+  'REJ',
+  'CHG',
+  'WDR',
+  'ARC',
+  'DEL',
+] as const;
+
+function isReviewEvent(value: unknown): value is ResourceReviewEvent {
+  if (!value || typeof value !== 'object') return false;
+  const event = value as Record<string, unknown>;
+  return (
+    typeof event.id === 'string' &&
+    typeof event.eventType === 'string' &&
+    (event.actorName === null || typeof event.actorName === 'string') &&
+    (event.targetUserName === null ||
+      typeof event.targetUserName === 'string') &&
+    (event.fromStatus === null ||
+      RESOURCE_STATUSES.some((status) => status === event.fromStatus)) &&
+    (event.toStatus === null ||
+      RESOURCE_STATUSES.some((status) => status === event.toStatus)) &&
+    typeof event.resourceVersion === 'number' &&
+    (event.comment === null || typeof event.comment === 'string') &&
+    typeof event.createdAt === 'string'
+  );
+}
+
 interface ContributorDashboardProps {
   resources: Resource[];
-  currentUploaderEmail: string;
   onOpenUpload: () => void;
   onPreviewResource: (resource: Resource) => void;
+  onSubmitForReview: (resourceId: string) => void;
+  invitations: ReviewInvitation[];
+  onRespondToInvitation: (
+    invitation: ReviewInvitation,
+    action: 'accept' | 'decline',
+  ) => void;
+  onRequestReviewer: (resourceId: string, email: string) => void;
+  onReplaceFile: (resourceId: string, file: File) => void;
 }
 
 export function ContributorDashboard({
   resources,
-  currentUploaderEmail,
   onOpenUpload,
   onPreviewResource,
+  onSubmitForReview,
+  invitations,
+  onRespondToInvitation,
+  onRequestReviewer,
+  onReplaceFile,
 }: ContributorDashboardProps) {
-  // Filter resources uploaded by current simulated user or mock uploader
-  const myResources = resources.filter(
-    (r) =>
-      r.uploaderEmail === currentUploaderEmail ||
-      r.uploaderName.includes('Rohan') ||
-      r.uploaderRegNo === '22BCE1042'
-  );
+  const [reviewerEmails, setReviewerEmails] = useState<Record<string, string>>({});
+  const [historyResourceId, setHistoryResourceId] = useState<string | null>(null);
+  const [reviewHistory, setReviewHistory] = useState<
+    Record<string, ResourceReviewEvent[]>
+  >({});
+  const [historyError, setHistoryError] = useState<string | null>(null);
+  const [loadingHistoryId, setLoadingHistoryId] = useState<string | null>(null);
+  const myResources = resources.filter((resource) => resource.isMine);
 
-  const approvedCount = myResources.filter((r) => r.status === 'APPROVED').length;
-  const pendingCount = myResources.filter((r) => r.status === 'PENDING').length;
-  const changesCount = myResources.filter((r) => r.status === 'CHANGES_REQUESTED').length;
-  const rejectedCount = myResources.filter((r) => r.status === 'REJECTED').length;
+  const approvedCount = myResources.filter(
+    (resource) => resource.status === 'APR' || resource.status === 'ARC',
+  ).length;
+  const pendingCount = myResources.filter((resource) => resource.status === 'PND').length;
+  const changesCount = myResources.filter((resource) => resource.status === 'CHG').length;
+  const rejectedCount = myResources.filter((resource) => resource.status === 'REJ').length;
+
+  const toggleReviewHistory = async (resourceId: string) => {
+    if (historyResourceId === resourceId) {
+      setHistoryResourceId(null);
+      setHistoryError(null);
+      return;
+    }
+    setHistoryResourceId(resourceId);
+    setHistoryError(null);
+    if (reviewHistory[resourceId]) return;
+
+    setLoadingHistoryId(resourceId);
+    try {
+      const response = await fetch(`/api/resources/${resourceId}/reviews`, {
+        cache: 'no-store',
+      });
+      const result: unknown = await response.json();
+      if (
+        !response.ok ||
+        !Array.isArray(result) ||
+        !result.every(isReviewEvent)
+      ) {
+        throw new Error('Unable to load review history.');
+      }
+      setReviewHistory((previous) => ({
+        ...previous,
+        [resourceId]: result,
+      }));
+    } catch (error) {
+      setHistoryError(
+        error instanceof Error
+          ? error.message
+          : 'Unable to load review history.',
+      );
+    } finally {
+      setLoadingHistoryId(null);
+    }
+  };
 
   return (
     <div className="space-y-6">
+      {invitations.length > 0 && (
+        <section className="rounded-2xl border border-purple-200 bg-purple-50 p-4">
+          <h2 className="text-sm font-bold text-purple-900">Review invitations</h2>
+          <div className="mt-3 space-y-2">
+            {invitations.map((invitation) => (
+              <div
+                key={invitation.id}
+                className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-white p-3"
+              >
+                <div>
+                  <p className="text-sm font-semibold text-slate-900">
+                    {invitation.title}
+                  </p>
+                  <p className="text-xs text-slate-500">
+                    {invitation.subjectCode} · Module {invitation.moduleNumber}
+                  </p>
+                </div>
+                <div className="flex gap-2">
+                  <button
+                    onClick={() => onRespondToInvitation(invitation, 'accept')}
+                    className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white"
+                  >
+                    Accept
+                  </button>
+                  <button
+                    onClick={() => onRespondToInvitation(invitation, 'decline')}
+                    className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700"
+                  >
+                    Decline
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
       {/* Header Banner */}
       <div className="rounded-3xl border border-emerald-200 bg-gradient-to-r from-emerald-950 via-teal-950 to-slate-900 p-6 sm:p-8 text-white shadow-lg">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -108,39 +226,50 @@ export function ContributorDashboard({
             {myResources.map((res) => {
               const getStatusBadge = () => {
                 switch (res.status) {
-                  case 'APPROVED':
+                  case 'APR':
+                  case 'ARC':
                     return (
                       <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 text-emerald-800 px-2.5 py-0.5 text-xs font-bold">
                         <CheckBadgeIcon className="w-3.5 h-3.5 text-emerald-600" />
                         Approved &amp; Live
                       </span>
                     );
-                  case 'PENDING':
+                  case 'DFT':
+                    return (
+                      <span className="inline-flex items-center rounded-full bg-slate-100 text-slate-700 px-2.5 py-0.5 text-xs font-bold">
+                        Draft
+                      </span>
+                    );
+                  case 'PND':
                     return (
                       <span className="inline-flex items-center rounded-full bg-amber-100 text-amber-800 px-2.5 py-0.5 text-xs font-bold">
                         Under Moderator Review
                       </span>
                     );
-                  case 'CHANGES_REQUESTED':
+                  case 'CHG':
                     return (
                       <span className="inline-flex items-center rounded-full bg-blue-100 text-blue-800 px-2.5 py-0.5 text-xs font-bold">
                         Changes Requested
                       </span>
                     );
-                  case 'REJECTED':
+                  case 'REJ':
                     return (
                       <span className="inline-flex items-center rounded-full bg-rose-100 text-rose-800 px-2.5 py-0.5 text-xs font-bold">
                         Rejected
+                      </span>
+                    );
+                  case 'WDR':
+                    return (
+                      <span className="inline-flex items-center rounded-full bg-slate-100 text-slate-700 px-2.5 py-0.5 text-xs font-bold">
+                        Withdrawn
                       </span>
                     );
                 }
               };
 
               return (
-                <div
-                  key={res.id}
-                  className="rounded-3xl border border-slate-200 bg-white p-5 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4"
-                >
+                <div key={res.id} className="space-y-2">
+                  <div className="rounded-3xl border border-slate-200 bg-white p-5 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
                   <div className="space-y-1.5 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="font-mono text-xs font-bold text-blue-700 bg-blue-50 px-2 py-0.5 rounded border border-blue-200">
@@ -170,12 +299,127 @@ export function ContributorDashboard({
                   <div className="flex items-center gap-2 border-t md:border-t-0 md:border-l border-slate-100 pt-3 md:pt-0 md:pl-4">
                     <button
                       onClick={() => onPreviewResource(res)}
+                      disabled={!res.canPreview}
                       className="inline-flex items-center gap-1.5 rounded-xl bg-slate-100 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-200 transition-colors"
                     >
                       <EyeIcon className="w-4 h-4 text-slate-500" />
                       View Upload
                     </button>
+                    <button
+                      onClick={() => void toggleReviewHistory(res.id)}
+                      aria-expanded={historyResourceId === res.id}
+                      className="rounded-xl border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                    >
+                      {historyResourceId === res.id
+                        ? 'Hide history'
+                        : 'Review history'}
+                    </button>
+                    {res.status === 'DFT' || res.status === 'CHG' ? (
+                      <button
+                        onClick={() => onSubmitForReview(res.id)}
+                        className="rounded-xl bg-blue-600 px-3 py-2 text-xs font-semibold text-white hover:bg-blue-700"
+                      >
+                        {res.status === 'DFT' ? 'Submit for review' : 'Resubmit'}
+                      </button>
+                    ) : null}
+                    {(res.status === 'DFT' || res.status === 'CHG') && (
+                      <label className="cursor-pointer rounded-xl border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700">
+                        Replace file
+                        <input
+                          type="file"
+                          className="sr-only"
+                          accept=".pdf,.ppt,.pptx,.doc,.docx,.png,.jpg,.jpeg,.webp"
+                          onChange={(event) => {
+                            const file = event.target.files?.[0];
+                            if (file) onReplaceFile(res.id, file);
+                            event.target.value = '';
+                          }}
+                        />
+                      </label>
+                    )}
+                    {res.canRequestReviewer && (
+                      <div className="flex items-center gap-1">
+                        <input
+                          type="email"
+                          value={reviewerEmails[res.id] ?? ''}
+                          onChange={(event) =>
+                            setReviewerEmails((previous) => ({
+                              ...previous,
+                              [res.id]: event.target.value,
+                            }))
+                          }
+                          placeholder="Request a reviewer"
+                          className="w-44 rounded-lg border border-slate-300 px-2 py-1.5 text-xs"
+                        />
+                        <button
+                          onClick={() =>
+                            onRequestReviewer(
+                              res.id,
+                              reviewerEmails[res.id]?.trim() ?? '',
+                            )
+                          }
+                          disabled={!reviewerEmails[res.id]?.trim()}
+                          className="rounded-lg border border-purple-300 px-2 py-1.5 text-xs font-semibold text-purple-800 disabled:opacity-50"
+                        >
+                          Request
+                        </button>
+                      </div>
+                    )}
+                    {res.hasPendingReviewerRequest && (
+                      <span className="text-xs text-amber-700">
+                        Reviewer request awaiting moderator approval
+                      </span>
+                    )}
                   </div>
+                  </div>
+                  {historyResourceId === res.id && (
+                    <section className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
+                      <h4 className="text-sm font-bold text-slate-900">
+                        Review history
+                      </h4>
+                      {historyError && (
+                        <p role="alert" className="mt-2 text-xs text-rose-700">
+                          {historyError}
+                        </p>
+                      )}
+                      {loadingHistoryId === res.id ? (
+                        <p className="mt-2 text-xs text-slate-500">
+                          Loading history...
+                        </p>
+                      ) : (
+                        <ol className="mt-3 space-y-3">
+                          {(reviewHistory[res.id] ?? []).map((event) => (
+                            <li
+                              key={event.id}
+                              className="border-l-2 border-slate-300 pl-3"
+                            >
+                              <p className="text-xs font-semibold text-slate-800">
+                                {event.eventType.replaceAll('_', ' ')} ·{' '}
+                                {new Date(event.createdAt).toLocaleString()}
+                              </p>
+                              <p className="text-[11px] text-slate-500">
+                                {event.actorName || 'System'}
+                                {event.targetUserName
+                                  ? ` → ${event.targetUserName}`
+                                  : ''}
+                                {' · '}File version {event.resourceVersion}
+                              </p>
+                              {event.comment && (
+                                <p className="mt-1 whitespace-pre-wrap text-xs text-slate-700">
+                                  {event.comment}
+                                </p>
+                              )}
+                            </li>
+                          ))}
+                          {reviewHistory[res.id]?.length === 0 && (
+                            <li className="text-xs text-slate-500">
+                              No review events yet.
+                            </li>
+                          )}
+                        </ol>
+                      )}
+                    </section>
+                  )}
                 </div>
               );
             })}

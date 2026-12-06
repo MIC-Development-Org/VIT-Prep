@@ -17,6 +17,9 @@ export async function proxy(request: NextRequest) {
 
   const { token } = await createGuestIdentityToken(secret);
   const response = NextResponse.next();
+  response.headers.set('Cache-Control', 'private, no-store');
+  response.headers.set('CDN-Cache-Control', 'no-store');
+  response.headers.set('Cloudflare-CDN-Cache-Control', 'no-store');
   response.cookies.set(GUEST_COOKIE_NAME, token, {
     httpOnly: true,
     secure:

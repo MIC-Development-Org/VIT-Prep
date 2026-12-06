@@ -79,44 +79,6 @@ export function createObjectKey(userId: string, filename: string): string {
   return `${objectKeyPrefix(userId)}${randomUUID()}-${safeFilename(filename)}`;
 }
 
-export function objectKeyMatchesFilename(
-  objectKey: string,
-  filename: string,
-): boolean {
-  return objectKey.endsWith(`-${safeFilename(filename)}`);
-}
-
-export function isObjectKeyOwnedByUser(
-  objectKey: string,
-  userId: string,
-): boolean {
-  const filename = objectKey.slice(objectKeyPrefix(userId).length);
-  return (
-    objectKey.startsWith(objectKeyPrefix(userId)) &&
-    /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}-[A-Za-z0-9._-]+$/i.test(
-      filename,
-    )
-  );
-}
-
-export function maskedDownloadPath(objectKey: string): string {
-  return `/api/upload/download/${objectKey
-    .split('/')
-    .map(encodeURIComponent)
-    .join('/')}`;
-}
-
-export function resourceDownloadPath(resourceId: string): string {
-  if (
-    !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
-      resourceId,
-    )
-  ) {
-    throw new Error('Resource ID is invalid.');
-  }
-  return `/api/upload/download/${resourceId.toLowerCase()}`;
-}
-
 export async function uploadObject(
   objectKey: string,
   body: Buffer,

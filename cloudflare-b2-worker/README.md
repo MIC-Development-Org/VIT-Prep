@@ -80,15 +80,13 @@ https://<application-domain>/resources/<resource-uuid>
 The browser supplies a resource UUID, not a B2 key. Before contacting B2, the
 Worker sends the request cookie and UUID to the application authorization
 endpoint, which checks current identity and reads the trusted object mapping
-from `upload_records`. Non-UUID legacy paths under `/api/upload/download/` are forwarded to the
-configured application origin, where the download route resolves the old key
-and applies the same authorization policy. The Worker does not turn a legacy
-path into a B2 request.
+from `resource_files`. Non-UUID paths, query strings, and client-supplied
+object keys are rejected.
 
 The application-side endpoint exists at
-`POST /api/internal/worker/authorize`. Auth.js uses the canonical `users`,
-`accounts`, and `sessions` tables; guests use a low-privilege encrypted JWT
-cookie. See [architecture.md](./docs/architecture.md) and the repository's
+`POST /api/internal/worker/authorize`. Auth.js uses the original singular
+`user`, `account`, `session`, and `verification_token` tables; guests use a
+low-privilege encrypted JWT cookie. See [architecture.md](./docs/architecture.md) and the repository's
 [`docs/worker-authorization.md`](../docs/worker-authorization.md) for the
 authorization and migration details.
 
@@ -99,10 +97,10 @@ cache behavior are reviewed. New file URLs use the UUID after
 
 ## Caching and invalidation
 
-Only resources the application resolves as both `APPROVED` and `PUBLIC` receive
-the public cache policy. Private and other restricted responses are `no-store`,
-and private B2 fetches request a zero-second Cloudflare cache TTL. Redacted
-resources are denied.
+`APR` and `ARC` are published/public states. Other lifecycle states remain
+unpublished and are authorized only for permitted owners, reviewers, or
+moderators. All file responses use `private, no-store` so publication and
+permission changes cannot be hidden by shared-cache responses.
 
 When a resource becomes private, pending, rejected, or redacted, the
 application must revoke access in its database before purging the corresponding

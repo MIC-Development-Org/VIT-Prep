@@ -13,9 +13,10 @@ const resource = {
   objectKey: 'uploads/integration-owner/12345678-1234-4234-8234-document.pdf',
   contentType: 'application/pdf',
   contentLength: 100,
-  status: 'APPROVED' as const,
-  visibility: 'PRIVATE' as const,
+  status: 'APR' as const,
+  visibility: 'PUB' as const,
   deletedAt: null,
+  currentVersion: 1,
 };
 const workerEnv = {
   B2_APPLICATION_KEY_ID: 'test-key-id',
@@ -37,9 +38,10 @@ test('Worker authorizes each GET, Range, and HEAD against current backend state 
     serviceToken: workerToken,
     getRequesterIdentity: async (request) => {
       assert.equal(request.headers.get('cookie'), 'authjs.session-token=test-session');
-      return { kind: 'user', id: userId };
+      return { kind: 'user', id: userId, role: 'contributor' };
     },
     getResourceById: async (id) => (id === resourceId ? resource : null),
+    hasActiveReviewer: async () => false,
   });
 
   globalThis.fetch = async (input, init) => {
@@ -106,7 +108,12 @@ test('backend denial and malformed contract prevent any B2 request', async () =>
   const backend = createWorkerAuthorizationHandler({
     serviceToken: workerToken,
     getRequesterIdentity: async () => ({ kind: 'anonymous' }),
-    getResourceById: async () => ({ ...resource, visibility: 'PRIVATE' }),
+    getResourceById: async () => ({
+      ...resource,
+      status: 'DFT',
+      visibility: 'UNP',
+    }),
+    hasActiveReviewer: async () => false,
   });
 
   globalThis.fetch = async (input, init) => {

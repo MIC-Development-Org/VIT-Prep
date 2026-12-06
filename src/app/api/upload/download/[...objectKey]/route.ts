@@ -1,19 +1,15 @@
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { NextResponse } from 'next/server';
 import { getDb } from '@/db/client';
-import { uploadRecords } from '@/db/schema';
+import { resourceFiles, resourceReviewAssignments } from '@/db/schema';
 import { resolveRequesterIdentity } from '@/lib/requester-identity';
-import { canReadUploadResource } from '@/lib/resource-access';
+import { canPerformResourceOperation } from '@/lib/resource-access';
+import { isResourceId } from '@/lib/resource-url';
 import {
   getObjectMetadata,
   getObjectStream,
   isMissingStorageObject,
 } from '@/lib/storage';
-
-export const runtime = 'nodejs';
-
-const RESOURCE_ID_PATTERN =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 type DownloadContext = {
   params: Promise<{ objectKey: string[] }>;
@@ -65,18 +61,25 @@ function parseRange(range: string | null, size: number) {
   return { range: `bytes=${start}-${end}`, unsatisfiable: false };
 }
 
-function contentDisposition(filename: string) {
-  const fallbackName = filename
-    .replace(/[^\x20-\x7e]/g, '_')
-    .replace(/["\\;]/g, '_');
-  const encodedName = encodeURIComponent(filename).replace(
-    /['()*]/g,
-    (character) => `%${character.charCodeAt(0).toString(16).toUpperCase()}`,
-  );
-  return `attachment; filename="${fallbackName}"; filename*=UTF-8''${encodedName}`;
+function contentDisposition(contentType: string, operation: 'PV' | 'DW') {
+  return contentType === 'application/pdf' && operation === 'PV'
+    ? 'inline'
+    : 'attachment; filename="resource"';
 }
 
 async function handleDownload(request: Request, context: DownloadContext) {
+  const requestUrl = new URL(request.url);
+  const query = [...requestUrl.searchParams.entries()];
+  const operation =
+    query.length === 0
+      ? 'PV'
+      : query.length === 1 &&
+          query[0][0] === 'operation' &&
+          query[0][1] === 'DW'
+        ? 'DW'
+        : null;
+  if (!operation) return notFound();
+
   let identity;
   try {
     identity = await resolveRequesterIdentity(request);
@@ -90,26 +93,24 @@ async function handleDownload(request: Request, context: DownloadContext) {
 
   const { objectKey: keyParts } = await context.params;
   const requestedIdOrKey = keyParts.join('/');
-  const condition = RESOURCE_ID_PATTERN.test(requestedIdOrKey)
-    ? eq(uploadRecords.id, requestedIdOrKey)
-    : eq(uploadRecords.objectKey, requestedIdOrKey);
+  if (!isResourceId(requestedIdOrKey)) return notFound();
 
   let record;
   try {
     [record] = await getDb()
       .select({
-        id: uploadRecords.id,
-        uploaderId: uploadRecords.uploaderId,
-        objectKey: uploadRecords.objectKey,
-        originalFilename: uploadRecords.originalFilename,
-        contentType: uploadRecords.contentType,
-        size: uploadRecords.size,
-        status: uploadRecords.status,
-        visibility: uploadRecords.visibility,
-        deletedAt: uploadRecords.deletedAt,
+        id: resourceFiles.id,
+        uploaderId: resourceFiles.uploaderId,
+        objectKey: resourceFiles.objectKey,
+        contentType: resourceFiles.contentType,
+        contentLength: resourceFiles.contentLength,
+        status: resourceFiles.status,
+        visibility: resourceFiles.visibility,
+        deletedAt: resourceFiles.deletedAt,
+        currentVersion: resourceFiles.currentVersion,
       })
-      .from(uploadRecords)
-      .where(condition)
+      .from(resourceFiles)
+      .where(eq(resourceFiles.id, requestedIdOrKey))
       .limit(1);
   } catch (error) {
     console.error('Upload record lookup failed.', error);
@@ -119,7 +120,41 @@ async function handleDownload(request: Request, context: DownloadContext) {
     );
   }
 
-  if (!record || !canReadUploadResource(record, identity)) return notFound();
+  if (!record) return notFound();
+  let activeReviewer = false;
+  if (identity.kind === 'user') {
+    try {
+      const [assignment] = await getDb()
+        .select({ id: resourceReviewAssignments.id })
+        .from(resourceReviewAssignments)
+        .where(
+          and(
+            eq(resourceReviewAssignments.resourceId, record.id),
+            eq(resourceReviewAssignments.reviewerId, identity.id),
+            eq(
+              resourceReviewAssignments.resourceVersion,
+              record.currentVersion,
+            ),
+            eq(resourceReviewAssignments.assignmentStatus, 'ACTIVE'),
+          ),
+        )
+        .limit(1);
+      activeReviewer = Boolean(assignment);
+    } catch (error) {
+      console.error('Resource reviewer lookup failed.', error);
+      return NextResponse.json(
+        { error: 'File access is temporarily unavailable.' },
+        { status: 503, headers: noStoreHeaders() },
+      );
+    }
+  }
+  if (
+    !canPerformResourceOperation(record, identity, operation, {
+      activeReviewer,
+    })
+  ) {
+    return notFound();
+  }
 
   if (request.method === 'HEAD') {
     try {
@@ -129,8 +164,10 @@ async function handleDownload(request: Request, context: DownloadContext) {
           ...noStoreHeaders(),
           'Accept-Ranges': metadata.AcceptRanges ?? 'bytes',
           'Content-Type': record.contentType,
-          'Content-Length': String(metadata.ContentLength ?? record.size),
-          'Content-Disposition': contentDisposition(record.originalFilename),
+          'Content-Length': String(
+            metadata.ContentLength ?? record.contentLength,
+          ),
+          'Content-Disposition': contentDisposition(record.contentType, operation),
         },
       });
     } catch (error) {
@@ -145,7 +182,7 @@ async function handleDownload(request: Request, context: DownloadContext) {
 
   const requestedRange = parseRange(
     request.headers.get('range'),
-    record.size,
+    record.contentLength,
   );
   if (requestedRange.unsatisfiable) {
     return new Response(null, {
@@ -153,7 +190,7 @@ async function handleDownload(request: Request, context: DownloadContext) {
       headers: {
         ...noStoreHeaders(),
         'Accept-Ranges': 'bytes',
-        'Content-Range': `bytes */${record.size}`,
+        'Content-Range': `bytes */${record.contentLength}`,
       },
     });
   }
@@ -177,8 +214,10 @@ async function handleDownload(request: Request, context: DownloadContext) {
         ...noStoreHeaders(),
         'Accept-Ranges': object.acceptRanges ?? 'bytes',
         'Content-Type': record.contentType,
-        'Content-Length': String(object.contentLength ?? record.size),
-        'Content-Disposition': contentDisposition(record.originalFilename),
+        'Content-Length': String(
+          object.contentLength ?? record.contentLength,
+        ),
+        'Content-Disposition': contentDisposition(record.contentType, operation),
         ...(object.contentRange
           ? { 'Content-Range': object.contentRange }
           : {}),

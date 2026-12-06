@@ -6,25 +6,21 @@
   returned to the browser.
 - The backend is trusted only over HTTPS and with a server-only
   `VITPREP_AUTHORIZATION_TOKEN`.
-- The Worker forwards the browser Cookie only to the configured backend or
-  application origin. Client authorization headers are not forwarded in the
-  legacy-download fallback.
-- PostgreSQL is the authority for canonical user identity, current account
-  state, upload ownership, approval, visibility, deletion, and object mapping.
-- The Worker has no database driver, database credentials, or query path.
+- The Worker forwards the browser Cookie only to the configured backend.
+- PostgreSQL is authoritative for canonical user identity, current account
+  state, resource ownership, approval, visibility, deletion, and object
+  mapping.
+- The Worker has no database driver, credentials, or query path.
 
 ## Request restrictions
 
-- UUID resources use only `/api/upload/download/<resource-uuid>` or the
-  existing `/resources/<resource-uuid>` alias; query strings and other Worker
-  paths are denied.
-- The client cannot supply an object key, bucket, or upstream URL to the UUID
-  delivery path. Only a database-resolved key is signed for B2.
-- Legacy non-UUID download URLs are forwarded to the configured application
-  origin and checked by the authenticated application download route. The
-  Worker does not turn the legacy suffix into a B2 key.
-- Only GET and HEAD are accepted by the Worker; each Range request is a GET
-  and triggers a new backend authorization.
+- Only `/api/upload/download/<resource-uuid>` and `/resources/<resource-uuid>`
+  are delivery paths. Query strings, non-UUID paths, and unsupported methods
+  are denied.
+- The browser cannot supply an object key, bucket, or upstream URL. Only a
+  database-resolved key is signed for B2.
+- Only GET and HEAD are accepted; each GET, HEAD, and Range GET triggers a new
+  backend authorization.
 - Only the `range` request header is forwarded to B2.
 - Invalid configuration, backend failures, malformed authorization responses,
   and upstream failures fail closed with generic errors.
@@ -32,29 +28,27 @@
 
 ## Identity and policy
 
-The backend validates Auth.js database sessions against the canonical
-`users` row. Guests use an encrypted Auth.js JWT in an HttpOnly, SameSite=Lax
-cookie. For a first-time guest, the Worker relays only this validated,
-Secure, host-only cookie from the HTTPS backend and marks that response
-private/no-store. An authenticated identity takes precedence; a guest token
-does not carry ownership or permissions into a signed-in account.
+The backend validates Auth.js database sessions against the canonical `user`
+row. Guests use an encrypted Auth.js JWT in an HttpOnly, SameSite=Lax cookie.
+For a first-time guest, the backend issues a Secure, host-only cookie that the
+Worker relays and marks no-store. An authenticated identity takes precedence;
+guest tokens do not carry ownership or permissions into a signed-in account.
 
-Unsigned `x-user-id` and role headers are ignored. JWT role, scope, ownership,
-approval, and permission claims are not authoritative. Current upload data
-comes from `upload_records`.
+Unsigned identity and role headers are ignored. JWT role, scope, ownership,
+approval, and permission claims are not authoritative.
 
-- Approved/public resources may be read by guests and valid users.
-- Approved/private resources may be read only by their enabled uploader.
-- Pending, changes-requested, rejected, deleted, missing, and invalid
-  resources are denied.
-- Moderator/admin roles do not bypass private ownership.
+- Guests may read only published public resources. Owners, current reviewers,
+  moderators, and admins receive only the access allowed by the current
+  database policy; unsigned headers and JWT role claims do not grant access.
+- `APR` and `ARC` are public states. `DFT`, `PND`, `REJ`, `CHG`, `WDR`, and
+  `DEL` are unpublished. Pending, rejected, and changes-requested resources
+  are never public.
+- Missing, deleted, anonymous, and invalid requests are denied.
 
 ## Cache lifecycle
 
-Only approved/public resources receive shared-cache headers. Private responses
-are `private, no-store`; private B2 fetches request a zero-second cache TTL.
-Authorization responses are no-store. Cloudflare cache rules must not bypass
-the Worker for cached hits.
+All file responses and authorization responses are `private, no-store`.
+Cloudflare cache rules must not bypass the Worker for cached hits.
 
 Revoke access in the database before purging the corresponding URL after an
 approval, visibility, or deletion change. No cache-purge endpoint is
@@ -68,8 +62,8 @@ objects.
   secrets only when an environment is deliberately configured.
 - The tests use synthetic values and do not read environment files or access
   external services.
-- `workers_dev` is disabled; the intended route is the existing
-  application-domain `/api/upload/download/*` path plus the compatible
-  `/resources/*` path. Neither route has been configured or deployed.
+- `workers_dev` is disabled; the intended routes are the existing
+  application-domain `/api/upload/download/*` and `/resources/*` paths. Neither
+  route has been configured or deployed.
 - Do not run Wrangler account commands, Cloudflare cache purges, or deploy as
   part of local verification.

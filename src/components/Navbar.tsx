@@ -5,8 +5,8 @@ import { UserRole } from '@/types';
 import { AcademicCapIcon, UploadCloudIcon, ShieldCheckIcon, SearchIcon } from './icons';
 
 interface NavbarProps {
-  currentRole: UserRole;
-  onRoleChange: (role: UserRole) => void;
+  currentRole: UserRole | null;
+  currentUserName?: string | null;
   activeTab: 'browse' | 'my-uploads' | 'moderator' | 'admin';
   onTabChange: (tab: 'browse' | 'my-uploads' | 'moderator' | 'admin') => void;
   onOpenUpload: () => void;
@@ -17,7 +17,7 @@ interface NavbarProps {
 
 export function Navbar({
   currentRole,
-  onRoleChange,
+  currentUserName,
   activeTab,
   onTabChange,
   onOpenUpload,
@@ -25,13 +25,6 @@ export function Navbar({
   myUploadsCount,
   onOpenSearch,
 }: NavbarProps) {
-  const roles: { role: UserRole; label: string; badge: string; color: string }[] = [
-    { role: 'student', label: 'Student', badge: 'Browse & Prep', color: 'bg-blue-600 text-white' },
-    { role: 'contributor', label: 'Contributor', badge: 'Uploads', color: 'bg-emerald-600 text-white' },
-    { role: 'moderator', label: 'Moderator', badge: 'Verify Queue', color: 'bg-purple-600 text-white' },
-    { role: 'admin', label: 'Admin', badge: 'Manage Catalog', color: 'bg-slate-800 text-white' },
-  ];
-
   return (
     <header className="sticky top-0 z-40 w-full border-b border-slate-200 bg-white/95 backdrop-blur-md shadow-xs">
       {/* Top Banner: Team & Role Switcher Toolbar */}
@@ -44,31 +37,10 @@ export function Navbar({
             <span className="hidden sm:inline text-slate-400">Team 3 Centralized Study Resource Hub</span>
           </div>
 
-          {/* Persona Switcher Toolbar */}
-          <div className="flex items-center gap-1.5">
-            <span className="text-slate-400 font-medium mr-1 hidden sm:inline">Active Role:</span>
-            <div className="inline-flex rounded-lg bg-slate-800 p-0.5 border border-slate-700">
-              {roles.map((r) => (
-                <button
-                  key={r.role}
-                  onClick={() => {
-                    onRoleChange(r.role);
-                    if (r.role === 'moderator') onTabChange('moderator');
-                    else if (r.role === 'admin') onTabChange('admin');
-                    else if (r.role === 'contributor') onTabChange('my-uploads');
-                    else onTabChange('browse');
-                  }}
-                  className={`px-2.5 py-1 rounded-md text-xs font-medium transition-all ${
-                    currentRole === r.role
-                      ? `${r.color} shadow-xs font-semibold`
-                      : 'text-slate-400 hover:text-slate-200'
-                  }`}
-                  title={`Switch to ${r.label} View`}
-                >
-                  {r.label}
-                </button>
-              ))}
-            </div>
+          <div className="text-slate-300">
+            {currentRole
+              ? `Signed in${currentUserName ? ` as ${currentUserName}` : ''}`
+              : 'Guest access'}
           </div>
         </div>
       </div>
@@ -108,7 +80,7 @@ export function Navbar({
               Course Catalog
             </button>
 
-            <button
+            {currentRole && <button
               onClick={() => onTabChange('my-uploads')}
               className={`px-3 py-2 rounded-lg text-sm font-medium transition-colors relative ${
                 activeTab === 'my-uploads'
@@ -122,7 +94,7 @@ export function Navbar({
                   {myUploadsCount}
                 </span>
               )}
-            </button>
+            </button>}
 
             {(currentRole === 'moderator' || currentRole === 'admin') && (
               <button
@@ -162,6 +134,15 @@ export function Navbar({
 
         {/* Right Action Bar */}
         <div className="flex items-center gap-3">
+          {!currentRole && <form action="/api/auth/signin/google" method="get">
+            <button
+              type="submit"
+              className="rounded-xl border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+            >
+              Sign in with Google
+            </button>
+          </form>}
+
           {/* Quick Search */}
           <button
             onClick={onOpenSearch}
@@ -176,14 +157,14 @@ export function Navbar({
           </button>
 
           {/* Upload CTA */}
-          <button
+          {currentRole && <button
             onClick={onOpenUpload}
             className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-3.5 py-2 text-sm font-semibold text-white shadow-sm hover:bg-blue-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 transition-all active:scale-95"
           >
             <UploadCloudIcon className="w-4 h-4" />
             <span className="hidden sm:inline">Upload Resource</span>
             <span className="sm:hidden">Upload</span>
-          </button>
+          </button>}
         </div>
       </div>
     </header>

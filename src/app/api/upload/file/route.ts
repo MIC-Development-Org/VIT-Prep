@@ -1,7 +1,8 @@
-import { NextResponse } from 'next/server';
+import { randomUUID } from 'node:crypto';
 import { eq } from 'drizzle-orm';
+import { NextResponse } from 'next/server';
 import { getDb } from '@/db/client';
-import { uploadRecords } from '@/db/schema';
+import { resourceCatalog, resourceFiles, users } from '@/db/schema';
 import { getAuthenticatedUser } from '@/lib/requester-identity';
 import {
   contentTypeMatchesFilename,
@@ -9,190 +10,337 @@ import {
   isAllowedContentType,
   isValidFilename,
   MAX_FILE_SIZE,
+  validateFileDetails,
 } from '@/lib/file-validation';
+import { resourceDownloadPath } from '@/lib/resource-url';
 import {
-  isObjectKeyOwnedByUser,
-  objectKeyMatchesFilename,
+  createObjectKey,
+  deleteObject,
+  getObjectMetadata,
+  getObjectPrefix,
+  isMissingStorageObject,
   uploadObject,
 } from '@/lib/storage';
 
-export const runtime = 'nodejs';
-
 const MAX_MULTIPART_SIZE = MAX_FILE_SIZE + 1024 * 1024;
+const RESOURCE_TYPES = ['Notes', 'PPT', 'Tutorial Sheet', 'PYQ'] as const;
+const FORM_FIELDS = new Set([
+  'file',
+  'title',
+  'description',
+  'subjectId',
+  'subjectCode',
+  'subjectName',
+  'moduleNumber',
+  'resourceType',
+  'academicYear',
+  'slot',
+]);
 
-export async function POST(request: Request) {
-  const userId = await getAuthenticatedUser(request);
-  if (!userId) {
-    return NextResponse.json(
-      { error: 'Authentication required.' },
-      { status: 401 },
-    );
-  }
+function jsonResponse(body: unknown, status: number) {
+  return NextResponse.json(body, {
+    status,
+    headers: {
+      'Cache-Control': 'private, no-store',
+      'CDN-Cache-Control': 'no-store',
+      'Cloudflare-CDN-Cache-Control': 'no-store',
+    },
+  });
+}
 
-  const objectKey = new URL(request.url).searchParams.get('objectKey');
-  if (!objectKey || !isObjectKeyOwnedByUser(objectKey, userId)) {
-    return NextResponse.json(
-      { error: 'Invalid upload allocation.' },
-      { status: 403 },
-    );
-  }
-
-  try {
-    const [existingRecord] = await getDb()
-      .select({ id: uploadRecords.id })
-      .from(uploadRecords)
-      .where(eq(uploadRecords.objectKey, objectKey))
-      .limit(1);
-    if (existingRecord) {
-      return NextResponse.json(
-        { error: 'This upload has already been completed.' },
-        { status: 409 },
-      );
-    }
-  } catch (error) {
-    console.error('Upload record lookup failed.', error);
-    return NextResponse.json(
-      { error: 'Upload is temporarily unavailable.' },
-      { status: 503 },
-    );
-  }
-
-  const contentLength = Number(request.headers.get('content-length'));
-  if (!Number.isSafeInteger(contentLength) || contentLength < 1) {
-    return NextResponse.json(
-      { error: 'A valid upload size is required.' },
-      { status: 411 },
-    );
-  }
-  if (contentLength > MAX_MULTIPART_SIZE) {
-    return NextResponse.json(
-      { error: 'Upload exceeds the 25 MB file limit.' },
-      { status: 413 },
-    );
-  }
-
+async function readBody(request: Request) {
   const reader = request.body?.getReader();
-  if (!reader) {
-    return NextResponse.json(
-      { error: 'Upload body is required.' },
-      { status: 400 },
-    );
-  }
+  if (!reader) return null;
 
   const chunks: Uint8Array[] = [];
-  let received = 0;
+  let size = 0;
   try {
     while (true) {
       const { done, value } = await reader.read();
       if (done) break;
-      received += value.byteLength;
-      if (received > MAX_MULTIPART_SIZE) {
+      size += value.byteLength;
+      if (size > MAX_MULTIPART_SIZE) {
         await reader.cancel();
-        return NextResponse.json(
-          { error: 'Upload exceeds the 25 MB file limit.' },
-          { status: 413 },
-        );
+        return null;
       }
       chunks.push(value);
     }
-  } catch {
-    return NextResponse.json(
-      { error: 'Unable to read upload body.' },
-      { status: 400 },
-    );
   } finally {
     reader.releaseLock();
   }
 
-  if (received !== contentLength) {
-    return NextResponse.json(
-      { error: 'Upload size does not match Content-Length.' },
-      { status: 400 },
+  const body = new Uint8Array(size);
+  let offset = 0;
+  for (const chunk of chunks) {
+    body.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return body;
+}
+
+function formString(data: FormData, key: string, required = true) {
+  const values = data.getAll(key);
+  if (values.length > 1 || (required && values.length !== 1)) return null;
+  const value = values[0];
+  return typeof value === 'string' ? value.trim() : required ? null : '';
+}
+
+function fileFormat(contentType: string): 'pdf' | 'pptx' | 'docx' | 'image' {
+  if (contentType === 'application/pdf') return 'pdf';
+  if (
+    contentType === 'application/vnd.ms-powerpoint' ||
+    contentType ===
+      'application/vnd.openxmlformats-officedocument.presentationml.presentation'
+  ) {
+    return 'pptx';
+  }
+  if (
+    contentType === 'application/msword' ||
+    contentType ===
+      'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+  ) {
+    return 'docx';
+  }
+  return 'image';
+}
+
+async function removeUploadedObject(objectKey: string) {
+  try {
+    await deleteObject(objectKey);
+  } catch {
+    console.error('Failed to remove an unregistered B2 object.');
+  }
+}
+
+export async function POST(request: Request) {
+  let userId: string | null;
+  try {
+    userId = await getAuthenticatedUser(request);
+  } catch (error) {
+    console.error('Upload identity lookup failed.', error);
+    return jsonResponse({ error: 'Upload is temporarily unavailable.' }, 503);
+  }
+  if (!userId) {
+    return jsonResponse({ error: 'Authentication required.' }, 401);
+  }
+
+  const requestLength = request.headers.get('content-length');
+  if (
+    requestLength &&
+    (!/^\d+$/.test(requestLength) || Number(requestLength) > MAX_MULTIPART_SIZE)
+  ) {
+    return jsonResponse(
+      { error: 'Upload exceeds the 25 MB file limit.' },
+      413,
     );
   }
 
-  const requestBody = new Uint8Array(received);
-  let offset = 0;
-  for (const chunk of chunks) {
-    requestBody.set(chunk, offset);
-    offset += chunk.byteLength;
+  if (!request.body) {
+    return jsonResponse({ error: 'Upload body is required.' }, 400);
+  }
+
+  let body: Uint8Array | null;
+  try {
+    body = await readBody(request);
+  } catch (error) {
+    console.error('Upload body could not be read.', error);
+    return jsonResponse({ error: 'Unable to read upload body.' }, 400);
+  }
+  if (!body) {
+    return jsonResponse(
+      { error: 'Upload exceeds the 25 MB file limit.' },
+      413,
+    );
   }
 
   let formData: FormData;
   try {
-    const limitedRequest = new Request(request.url, {
+    const headers = new Headers(request.headers);
+    headers.delete('content-length');
+    const bodyBuffer = new ArrayBuffer(body.byteLength);
+    new Uint8Array(bodyBuffer).set(body);
+    formData = await new Request(request.url, {
       method: 'POST',
-      headers: request.headers,
-      body: new Blob([requestBody]),
-    });
-    formData = await limitedRequest.formData();
+      headers,
+      body: new Blob([bodyBuffer]),
+    }).formData();
   } catch {
-    return NextResponse.json(
-      { error: 'Invalid multipart upload.' },
-      { status: 400 },
-    );
+    return jsonResponse({ error: 'Invalid multipart upload.' }, 400);
   }
 
+  if ([...formData.keys()].some((key) => !FORM_FIELDS.has(key))) {
+    return jsonResponse({ error: 'Invalid upload details.' }, 400);
+  }
   const files = formData.getAll('file');
-  if (
-    files.length !== 1 ||
-    [...formData.keys()].some((key) => key !== 'file') ||
-    !(files[0] instanceof File)
-  ) {
-    return NextResponse.json(
-      { error: 'A file is required.' },
-      { status: 400 },
-    );
+  if (files.length !== 1 || !(files[0] instanceof File)) {
+    return jsonResponse({ error: 'A single file is required.' }, 400);
   }
 
   const file = files[0];
-  if (!isValidFilename(file.name) || !objectKeyMatchesFilename(objectKey, file.name)) {
-    return NextResponse.json(
-      { error: 'Filename does not match the upload allocation.' },
-      { status: 400 },
-    );
-  }
-  if (file.size < 1 || file.size > MAX_FILE_SIZE) {
-    return NextResponse.json(
-      { error: 'File size must be between 1 byte and 25 MB.' },
-      { status: 400 },
-    );
-  }
-  if (!isAllowedContentType(file.type)) {
-    return NextResponse.json(
-      { error: 'Unsupported content type.' },
-      { status: 400 },
-    );
-  }
-  if (!contentTypeMatchesFilename(file.name, file.type)) {
-    return NextResponse.json(
-      { error: 'Filename extension does not match the content type.' },
-      { status: 400 },
-    );
+  const title = formString(formData, 'title');
+  const description = formString(formData, 'description', false);
+  const subjectId = formString(formData, 'subjectId');
+  const subjectCode = formString(formData, 'subjectCode');
+  const subjectName = formString(formData, 'subjectName');
+  const moduleNumber = Number(formString(formData, 'moduleNumber'));
+  const resourceType = formString(formData, 'resourceType');
+  const academicYear = formString(formData, 'academicYear', false);
+  const slot = formString(formData, 'slot', false);
+  const validResourceType = RESOURCE_TYPES.find(
+    (candidate) => candidate === resourceType,
+  );
+
+  if (
+    !isValidFilename(file.name) ||
+    !isAllowedContentType(file.type) ||
+    !contentTypeMatchesFilename(file.name, file.type) ||
+    validateFileDetails(file.name, file.type, file.size) ||
+    title === null ||
+    title.length === 0 ||
+    title.length > 255 ||
+    subjectId === null ||
+    subjectId.length === 0 ||
+    subjectId.length > 80 ||
+    subjectCode === null ||
+    subjectCode.length === 0 ||
+    subjectCode.length > 32 ||
+    subjectName === null ||
+    subjectName.length === 0 ||
+    subjectName.length > 255 ||
+    !Number.isInteger(moduleNumber) ||
+    moduleNumber < 1 ||
+    moduleNumber > 5 ||
+    !validResourceType ||
+    description === null ||
+    description.length > 4000 ||
+    academicYear === null ||
+    academicYear.length > 120 ||
+    slot === null ||
+    slot.length > 80
+  ) {
+    return jsonResponse({ error: 'Invalid upload details.' }, 400);
   }
 
-  const bytes = Buffer.from(await file.arrayBuffer());
-  if (!hasValidFileSignature(bytes, file.type)) {
-    return NextResponse.json(
-      { error: 'File content does not match its content type.' },
-      { status: 400 },
-    );
-  }
-
+  let bytes: Buffer;
   try {
-    await uploadObject(objectKey, bytes, file.type);
+    bytes = Buffer.from(await file.arrayBuffer());
   } catch (error) {
-    console.error('B2 upload failed.', error);
-    return NextResponse.json(
-      { error: 'File upload failed.' },
-      { status: 502 },
+    console.error('Uploaded file could not be read.', error);
+    return jsonResponse({ error: 'Unable to read uploaded file.' }, 400);
+  }
+  if (!hasValidFileSignature(bytes, file.type)) {
+    return jsonResponse(
+      { error: 'File content does not match its content type.' },
+      400,
     );
   }
 
-  return NextResponse.json({
-    objectKey,
-    size: bytes.length,
-    contentType: file.type,
-    status: 'UPLOADED',
-  });
+  let uploader;
+  try {
+    [uploader] = await getDb()
+      .select({ name: users.name, email: users.email })
+      .from(users)
+      .where(eq(users.id, userId))
+      .limit(1);
+  } catch (error) {
+    console.error('Upload owner lookup failed.', error);
+    return jsonResponse({ error: 'Upload is temporarily unavailable.' }, 503);
+  }
+  if (!uploader) {
+    return jsonResponse({ error: 'Authentication required.' }, 401);
+  }
+
+  let objectKey: string | null = null;
+  try {
+    objectKey = createObjectKey(userId, file.name);
+    await uploadObject(objectKey, bytes, file.type);
+
+    const metadata = await getObjectMetadata(objectKey);
+    if (
+      metadata.ContentLength !== file.size ||
+      metadata.ContentType !== file.type
+    ) {
+      await removeUploadedObject(objectKey);
+      return jsonResponse(
+        { error: 'Stored file metadata does not match the upload.' },
+        502,
+      );
+    }
+    const storedPrefix = await getObjectPrefix(objectKey);
+    if (!hasValidFileSignature(storedPrefix, file.type)) {
+      await removeUploadedObject(objectKey);
+      return jsonResponse(
+        { error: 'Stored file content does not match its content type.' },
+        502,
+      );
+    }
+  } catch (error) {
+    if (objectKey) {
+      await removeUploadedObject(objectKey);
+    }
+    if (isMissingStorageObject(error)) {
+      return jsonResponse({ error: 'Uploaded file was not found.' }, 404);
+    }
+    console.error('B2 upload verification failed.', error);
+    return jsonResponse({ error: 'Uploaded file could not be verified.' }, 502);
+  }
+
+  const id = randomUUID();
+  const fileUrl = resourceDownloadPath(id);
+  let record;
+  try {
+    record = await getDb().transaction(async (transaction) => {
+      const [created] = await transaction
+        .insert(resourceFiles)
+        .values({
+          id,
+          uploaderId: userId,
+          objectKey,
+          contentType: file.type,
+          contentLength: file.size,
+          status: 'DFT',
+          visibility: 'UNP',
+        })
+        .returning({
+          id: resourceFiles.id,
+          status: resourceFiles.status,
+          createdAt: resourceFiles.createdAt,
+        });
+
+      await transaction.insert(resourceCatalog).values({
+        resourceId: id,
+        title,
+        description,
+        subjectId,
+        subjectCode,
+        subjectName,
+        moduleNumber,
+        resourceType: validResourceType,
+        academicYear: academicYear || null,
+        slot: slot || null,
+      });
+
+      return created;
+    });
+  } catch (error) {
+    await removeUploadedObject(objectKey);
+    console.error('Resource metadata persistence failed.', error);
+    return jsonResponse(
+      { error: 'Resource metadata could not be saved.' },
+      503,
+    );
+  }
+
+  return jsonResponse(
+    {
+      ...record,
+      fileUrl,
+      uploaderName: uploader.name || uploader.email,
+      uploaderEmail: uploader.email,
+      uploaderRegNo: '',
+      fileFormat: fileFormat(file.type),
+      fileSize: `${(file.size / (1024 * 1024)).toFixed(1)} MB`,
+    },
+    201,
+  );
 }

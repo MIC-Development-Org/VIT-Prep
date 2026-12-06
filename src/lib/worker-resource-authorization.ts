@@ -1,6 +1,7 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
 import {
-  canReadUploadResource,
+  canPerformResourceOperation,
+  type ResourceOperation,
   type RequesterIdentity,
 } from './resource-access';
 
@@ -11,24 +12,30 @@ const MIME_TYPE_PATTERN = /^[a-z0-9!#$&^_.+-]+\/[a-z0-9!#$&^_.+-]+$/i;
 
 export type ResourceFile = {
   id: string;
-  uploaderId: string | null;
+  uploaderId: string;
   objectKey: string;
   contentType: string;
   contentLength: number;
-  status: 'PENDING' | 'APPROVED' | 'CHANGES_REQUESTED' | 'REJECTED';
-  visibility: 'PUBLIC' | 'PRIVATE';
+  status: 'DFT' | 'PND' | 'APR' | 'REJ' | 'CHG' | 'WDR' | 'ARC' | 'DEL';
+  visibility: 'UNP' | 'PUB';
   deletedAt: Date | null;
+  currentVersion: number;
 };
 
 export type WorkerAuthorizationDependencies = {
   serviceToken: string | undefined;
   getRequesterIdentity: (request: Request) => Promise<RequesterIdentity>;
   getResourceById: (id: string) => Promise<ResourceFile | null>;
+  hasActiveReviewer: (
+    resourceId: string,
+    userId: string,
+    resourceVersion: number,
+  ) => Promise<boolean>;
 };
 
 type AuthorizationRequest = {
   resourceId: string;
-  operation: 'file-delivery';
+  operation: Extract<ResourceOperation, 'PV' | 'DW'>;
   method: 'GET' | 'HEAD';
 };
 
@@ -69,7 +76,7 @@ function parseAuthorizationRequest(value: unknown): AuthorizationRequest | null 
     keys[2] !== 'resourceId' ||
     typeof body.resourceId !== 'string' ||
     !RESOURCE_ID_PATTERN.test(body.resourceId) ||
-    body.operation !== 'file-delivery' ||
+    (body.operation !== 'PV' && body.operation !== 'DW') ||
     (body.method !== 'GET' && body.method !== 'HEAD')
   ) {
     return null;
@@ -77,7 +84,7 @@ function parseAuthorizationRequest(value: unknown): AuthorizationRequest | null 
 
   return {
     resourceId: body.resourceId.toLowerCase(),
-    operation: 'file-delivery',
+    operation: body.operation,
     method: body.method,
   };
 }
@@ -195,13 +202,30 @@ export function createWorkerAuthorizationHandler(
         !isValidObjectKey(resource.objectKey) ||
         !MIME_TYPE_PATTERN.test(resource.contentType) ||
         !Number.isSafeInteger(resource.contentLength) ||
-        resource.contentLength < 1
+        resource.contentLength < 1 ||
+        !Number.isSafeInteger(resource.currentVersion) ||
+        resource.currentVersion < 1
       ) {
         return deny();
       }
 
-      if (!canReadUploadResource(resource, identity)) return deny();
-      const isPublic = resource.visibility === 'PUBLIC';
+      const activeReviewer =
+        identity.kind === 'user' &&
+        (await dependencies.hasActiveReviewer(
+          resource.id,
+          identity.id,
+          resource.currentVersion,
+        ));
+      if (
+        !canPerformResourceOperation(resource, identity, input.operation, {
+          activeReviewer,
+        })
+      ) {
+        return deny();
+      }
+      const isPublic =
+        ['APR', 'ARC'].includes(resource.status) &&
+        resource.visibility === 'PUB';
 
       return jsonResponse(
         {

@@ -1,17 +1,16 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   UserRole,
   Subject,
   Resource,
   ModerationLog,
+  ReviewInvitation,
   UserReport,
 } from '@/types';
 import {
   INITIAL_SUBJECTS,
-  INITIAL_RESOURCES,
-  INITIAL_MODERATION_LOGS,
 } from '@/data/mockData';
 import { Navbar } from '@/components/Navbar';
 import { SemesterSelector } from '@/components/SemesterSelector';
@@ -23,28 +22,111 @@ import { ContributorDashboard } from '@/components/ContributorDashboard';
 import { AdminCatalog } from '@/components/AdminCatalog';
 import { ReportModal } from '@/components/ReportModal';
 import { PYQAnalysisPreview } from '@/components/PYQAnalysisPreview';
+import { isResourceId, resourceDownloadPath } from '@/lib/resource-url';
+
+const RESOURCE_TYPES: Resource['resourceType'][] = [
+  'Notes',
+  'PPT',
+  'Tutorial Sheet',
+  'PYQ',
+];
+const RESOURCE_STATUSES: Resource['status'][] = [
+  'DFT',
+  'PND',
+  'APR',
+  'REJ',
+  'CHG',
+  'WDR',
+  'ARC',
+  'DEL',
+];
+const FILE_FORMATS: Resource['fileFormat'][] = ['pdf', 'pptx', 'docx', 'image'];
+
+function isResource(value: unknown): value is Resource {
+  if (!value || typeof value !== 'object') return false;
+  const resource = value as Record<string, unknown>;
+  return (
+    typeof resource.id === 'string' &&
+    isResourceId(resource.id) &&
+    typeof resource.title === 'string' &&
+    typeof resource.description === 'string' &&
+    typeof resource.subjectId === 'string' &&
+    typeof resource.subjectCode === 'string' &&
+    typeof resource.subjectName === 'string' &&
+    typeof resource.moduleNumber === 'number' &&
+    RESOURCE_TYPES.some((candidate) => candidate === resource.resourceType) &&
+    typeof resource.uploaderName === 'string' &&
+    typeof resource.uploaderRegNo === 'string' &&
+    typeof resource.uploaderEmail === 'string' &&
+    typeof resource.createdAt === 'string' &&
+    FILE_FORMATS.some((candidate) => candidate === resource.fileFormat) &&
+    typeof resource.fileSize === 'string' &&
+    typeof resource.fileUrl === 'string' &&
+    typeof resource.downloadCount === 'number' &&
+    RESOURCE_STATUSES.some((candidate) => candidate === resource.status) &&
+    typeof resource.isVerified === 'boolean' &&
+    (resource.canPreview === undefined ||
+      typeof resource.canPreview === 'boolean') &&
+    (resource.canDownload === undefined ||
+      typeof resource.canDownload === 'boolean') &&
+    resource.fileUrl === resourceDownloadPath(resource.id)
+  );
+}
+
+function isUserReport(value: unknown): value is UserReport {
+  if (!value || typeof value !== 'object') return false;
+  const report = value as Record<string, unknown>;
+  return (
+    typeof report.id === 'string' &&
+    typeof report.resourceId === 'string' &&
+    isResourceId(report.resourceId) &&
+    typeof report.resourceTitle === 'string' &&
+    ['INCORRECT_CONTENT', 'DUPLICATE', 'INAPPROPRIATE', 'WRONG_TAGGING'].includes(
+      String(report.reason),
+    ) &&
+    typeof report.notes === 'string' &&
+    typeof report.reportedBy === 'string' &&
+    typeof report.timestamp === 'string' &&
+    typeof report.resolved === 'boolean'
+  );
+}
+
+function isModerationLog(value: unknown): value is ModerationLog {
+  if (!value || typeof value !== 'object') return false;
+  const log = value as Record<string, unknown>;
+  return (
+    typeof log.id === 'string' &&
+    typeof log.resourceId === 'string' &&
+    isResourceId(log.resourceId) &&
+    typeof log.resourceTitle === 'string' &&
+    typeof log.action === 'string' &&
+    typeof log.moderatorName === 'string' &&
+    typeof log.timestamp === 'string' &&
+    (log.reason === undefined || typeof log.reason === 'string')
+  );
+}
+
+async function fetchModerationLogs(): Promise<ModerationLog[]> {
+  const response = await fetch('/api/moderation/events', { cache: 'no-store' });
+  const result: unknown = await response.json();
+  if (!response.ok || !Array.isArray(result) || !result.every(isModerationLog)) {
+    throw new Error('Unable to load moderation history.');
+  }
+  return result;
+}
 
 export default function Home() {
-  // Roles and Navigation
-  const [currentRole, setCurrentRole] = useState<UserRole>('student');
+  const [currentRole, setCurrentRole] = useState<UserRole | null>(null);
+  const [currentUserName, setCurrentUserName] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<'browse' | 'my-uploads' | 'moderator' | 'admin'>('browse');
 
-  // Core Data State
   const [subjects, setSubjects] = useState<Subject[]>(INITIAL_SUBJECTS);
-  const [resources, setResources] = useState<Resource[]>(INITIAL_RESOURCES);
-  const [moderationLogs, setModerationLogs] = useState<ModerationLog[]>(INITIAL_MODERATION_LOGS);
-  const [reports, setReports] = useState<UserReport[]>([
-    {
-      id: 'rep-01',
-      resourceId: 'res-os-03',
-      resourceTitle: 'Winter 2023-24 CAT-2 Question Paper',
-      reason: 'WRONG_TAGGING',
-      notes: 'Question 3 covers Virtual Memory which is technically Module 4 not Module 3.',
-      reportedBy: 'student.feedback@vitstudent.ac.in',
-      timestamp: '2026-10-28T10:00:00Z',
-      resolved: false,
-    },
-  ]);
+  const [resources, setResources] = useState<Resource[]>([]);
+  const [resourceLoadError, setResourceLoadError] = useState<string | null>(null);
+  const [moderationError, setModerationError] = useState<string | null>(null);
+  const [moderationLogs, setModerationLogs] = useState<ModerationLog[]>([]);
+  const [reports, setReports] = useState<UserReport[]>([]);
+  const [reviewInvitations, setReviewInvitations] = useState<ReviewInvitation[]>([]);
 
   // Browsing State
   const [selectedSubject, setSelectedSubject] = useState<Subject | null>(null);
@@ -57,22 +139,390 @@ export default function Home() {
   const [previewResource, setPreviewResource] = useState<Resource | null>(null);
   const [reportingResource, setReportingResource] = useState<Resource | null>(null);
 
-  // Contributor email simulation
-  const contributorEmail = 'rohan.sharma2022@vitstudent.ac.in';
+  useEffect(() => {
+    let active = true;
+    fetch('/api/me', { cache: 'no-store' })
+      .then(async (response) => {
+        const result: unknown = await response.json();
+        if (!response.ok || !result || typeof result !== 'object') {
+          throw new Error('Unable to verify your account.');
+        }
+        const account = result as Record<string, unknown>;
+        if (account.authenticated === true) {
+          const role = account.role;
+          if (
+            role !== 'student' &&
+            role !== 'contributor' &&
+            role !== 'moderator' &&
+            role !== 'admin'
+          ) {
+            throw new Error('Account has an invalid role.');
+          }
+          if (!active) return;
+          setCurrentRole(role);
+          setCurrentUserName(
+            typeof account.name === 'string' ? account.name : null,
+          );
+        } else if (active) {
+          setCurrentRole(null);
+          setCurrentUserName(null);
+        }
+      })
+      .catch((error: unknown) => {
+        if (!active) return;
+        setResourceLoadError(
+          error instanceof Error ? error.message : 'Unable to verify account.',
+        );
+      });
 
-  // Computed counts
-  const pendingReviewCount = resources.filter((r) => r.status === 'PENDING').length;
-  const myUploadsCount = resources.filter(
-    (r) =>
-      r.uploaderEmail === contributorEmail ||
-      r.uploaderRegNo === '22BCE1042' ||
-      r.uploaderName.includes('Rohan')
-  ).length;
+    fetch('/api/resources', { cache: 'no-store' })
+      .then(async (response) => {
+        const result: unknown = await response.json();
+        if (!response.ok) {
+          const message =
+            result &&
+            typeof result === 'object' &&
+            'error' in result &&
+            typeof result.error === 'string'
+              ? result.error
+              : 'Unable to load resources.';
+          throw new Error(message);
+        }
+        if (!Array.isArray(result) || !result.every(isResource)) {
+          throw new Error('Resource catalog returned invalid data.');
+        }
+        if (!active) return;
+        setResources(result);
+        setResourceLoadError(null);
+      })
+      .catch((error: unknown) => {
+        if (!active) return;
+        setResourceLoadError(
+          error instanceof Error
+            ? error.message
+            : 'Unable to load resources.',
+        );
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!currentRole) return;
+    let active = true;
+    fetch('/api/review-invitations', { cache: 'no-store' })
+      .then(async (response) => {
+        const result: unknown = await response.json();
+        if (!response.ok || !Array.isArray(result)) {
+          throw new Error('Unable to load review invitations.');
+        }
+        if (active) setReviewInvitations(result as ReviewInvitation[]);
+      })
+      .catch((error: unknown) => {
+        if (active) {
+          setModerationError(
+            error instanceof Error
+              ? error.message
+              : 'Unable to load review invitations.',
+          );
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, [currentRole]);
+
+  useEffect(() => {
+    if (currentRole !== 'moderator' && currentRole !== 'admin') {
+      return;
+    }
+    let active = true;
+    fetch('/api/reports', { cache: 'no-store' })
+      .then(async (response) => {
+        const result: unknown = await response.json();
+        if (!response.ok || !Array.isArray(result) || !result.every(isUserReport)) {
+          throw new Error('Unable to load reported resources.');
+        }
+        if (active) setReports(result);
+      })
+      .catch((error: unknown) => {
+        if (active) {
+          setModerationError(
+            error instanceof Error
+              ? error.message
+              : 'Unable to load reported resources.',
+          );
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, [currentRole]);
+
+  useEffect(() => {
+    if (currentRole !== 'moderator' && currentRole !== 'admin') return;
+    let active = true;
+    fetchModerationLogs()
+      .then((logs) => {
+        if (active) setModerationLogs(logs);
+      })
+      .catch((error: unknown) => {
+        if (active) {
+          setModerationError(
+            error instanceof Error
+              ? error.message
+              : 'Unable to load moderation history.',
+          );
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, [currentRole]);
+
+  const pendingReviewCount = resources.filter((r) => r.status === 'PND').length;
+  const myUploadsCount = resources.filter((r) => r.isMine).length;
+
+  const refreshResources = async () => {
+    const response = await fetch('/api/resources', { cache: 'no-store' });
+    const result: unknown = await response.json();
+    if (!response.ok || !Array.isArray(result) || !result.every(isResource)) {
+      throw new Error('Unable to refresh the resource catalog.');
+    }
+    setResources(result);
+  };
+
+  const refreshModerationLogs = async () => {
+    try {
+      setModerationLogs(await fetchModerationLogs());
+    } catch (error) {
+      setModerationError(
+        error instanceof Error
+          ? error.message
+          : 'Unable to refresh moderation history.',
+      );
+    }
+  };
 
   // Handlers for Upload
   const handleUploadSuccess = (newResource: Resource) => {
     setResources((prev) => [newResource, ...prev]);
-    alert(`Success! "${newResource.title}" has been submitted to the Moderator Review Queue (PRD FR-9).`);
+    alert(`Draft saved: "${newResource.title}". Submit it for review from My Uploads when ready.`);
+  };
+
+  const handleSubmitForReview = async (resourceId: string) => {
+    try {
+      await persistResourceAction(resourceId, 'submit');
+      setResources((previous) =>
+        previous.map((resource) =>
+          resource.id === resourceId
+            ? { ...resource, status: 'PND', canPreview: true }
+            : resource,
+        ),
+      );
+    } catch (error) {
+      setModerationError(
+        error instanceof Error ? error.message : 'Unable to submit draft.',
+      );
+    }
+  };
+
+  const handleClaimReview = async (resourceId: string) => {
+    try {
+      const response = await fetch(`/api/resources/${resourceId}/reviewers`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'claim' }),
+      });
+      if (!response.ok) {
+        const result: unknown = await response.json();
+        const message =
+          result &&
+          typeof result === 'object' &&
+          'error' in result &&
+          typeof result.error === 'string'
+            ? result.error
+            : 'Unable to claim this review.';
+        throw new Error(message);
+      }
+      setResources((previous) =>
+        previous.map((resource) =>
+          resource.id === resourceId
+            ? {
+                ...resource,
+                canClaimReview: false,
+                canReview: true,
+                canPreview: true,
+                canDownload: false,
+              }
+            : resource,
+        ),
+      );
+    } catch (error) {
+      setModerationError(
+        error instanceof Error ? error.message : 'Unable to claim review.',
+      );
+    }
+  };
+
+  const handleReviewInvitation = async (
+    invitation: ReviewInvitation,
+    action: 'accept' | 'decline',
+  ) => {
+    try {
+      const response = await fetch(
+        `/api/resources/${invitation.resourceId}/reviewers`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action, assignmentId: invitation.id }),
+        },
+      );
+      if (!response.ok) {
+        const result: unknown = await response.json();
+        const message =
+          result &&
+          typeof result === 'object' &&
+          'error' in result &&
+          typeof result.error === 'string'
+            ? result.error
+            : 'Unable to update review invitation.';
+        throw new Error(message);
+      }
+      setReviewInvitations((previous) =>
+        previous.filter((item) => item.id !== invitation.id),
+      );
+      if (action === 'accept') {
+        await refreshResources();
+      }
+    } catch (error) {
+      setModerationError(
+        error instanceof Error
+          ? error.message
+          : 'Unable to update review invitation.',
+      );
+    }
+  };
+
+  const handleAssignReviewer = async (
+    resourceId: string,
+    email: string,
+    reassign: boolean,
+  ) => {
+    try {
+      const response = await fetch(`/api/resources/${resourceId}/reviewers`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: reassign ? 'reassign' : 'assign',
+          email,
+        }),
+      });
+      if (!response.ok) {
+        const result: unknown = await response.json();
+        const message =
+          result &&
+          typeof result === 'object' &&
+          'error' in result &&
+          typeof result.error === 'string'
+            ? result.error
+            : 'Unable to assign reviewer.';
+        throw new Error(message);
+      }
+      await refreshResources();
+    } catch (error) {
+      setModerationError(
+        error instanceof Error ? error.message : 'Unable to assign reviewer.',
+      );
+    }
+  };
+
+  const handleRequestReviewer = async (resourceId: string, email: string) => {
+    try {
+      const response = await fetch(`/api/resources/${resourceId}/reviewers`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'request', email }),
+      });
+      if (!response.ok) {
+        const result: unknown = await response.json();
+        const message =
+          result &&
+          typeof result === 'object' &&
+          'error' in result &&
+          typeof result.error === 'string'
+            ? result.error
+            : 'Unable to request a reviewer.';
+        throw new Error(message);
+      }
+      await refreshResources();
+    } catch (error) {
+      setModerationError(
+        error instanceof Error ? error.message : 'Unable to request a reviewer.',
+      );
+    }
+  };
+
+  const handleReplaceFile = async (resourceId: string, file: File) => {
+    try {
+      const formData = new FormData();
+      formData.set('file', file);
+      const response = await fetch(`/api/resources/${resourceId}/file`, {
+        method: 'POST',
+        body: formData,
+      });
+      if (!response.ok) {
+        const result: unknown = await response.json();
+        const message =
+          result &&
+          typeof result === 'object' &&
+          'error' in result &&
+          typeof result.error === 'string'
+            ? result.error
+            : 'Unable to replace the resource file.';
+        throw new Error(message);
+      }
+      await refreshResources();
+    } catch (error) {
+      setModerationError(
+        error instanceof Error
+          ? error.message
+          : 'Unable to replace the resource file.',
+      );
+    }
+  };
+
+  const handleApproveReviewerRequest = async (
+    resourceId: string,
+    assignmentId: string,
+  ) => {
+    try {
+      const response = await fetch(`/api/resources/${resourceId}/reviewers`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'approve-request', assignmentId }),
+      });
+      if (!response.ok) {
+        const result: unknown = await response.json();
+        const message =
+          result &&
+          typeof result === 'object' &&
+          'error' in result &&
+          typeof result.error === 'string'
+            ? result.error
+            : 'Unable to approve reviewer request.';
+        throw new Error(message);
+      }
+      await refreshResources();
+    } catch (error) {
+      setModerationError(
+        error instanceof Error
+          ? error.message
+          : 'Unable to approve reviewer request.',
+      );
+    }
   };
 
   const handleOpenUploadForSubject = (subject: Subject, moduleNumber: number) => {
@@ -81,17 +531,48 @@ export default function Home() {
     setIsUploadOpen(true);
   };
 
+  const persistResourceAction = async (resourceId: string, action: string, comment?: string) => {
+    if (!isResourceId(resourceId)) return;
+    const response = await fetch(`/api/resources/${resourceId}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action, ...(comment ? { comment } : {}) }),
+    });
+    const result: unknown = await response.json();
+    if (!response.ok) {
+      const message =
+        result &&
+        typeof result === 'object' &&
+        'error' in result &&
+        typeof result.error === 'string'
+          ? result.error
+          : 'Unable to update resource status.';
+      throw new Error(message);
+    }
+  };
+
   // Handlers for Moderation
-  const handleApprove = (resourceId: string, moderatorNotes?: string) => {
+  const handleApprove = async (resourceId: string, moderatorNotes?: string) => {
     const res = resources.find((r) => r.id === resourceId);
     if (!res) return;
+    try {
+      await persistResourceAction(resourceId, 'approve', moderatorNotes);
+      setModerationError(null);
+    } catch (error) {
+      setModerationError(
+        error instanceof Error
+          ? error.message
+          : 'Unable to approve resource.',
+      );
+      return;
+    }
 
     setResources((prev) =>
       prev.map((r) =>
         r.id === resourceId
           ? {
               ...r,
-              status: 'APPROVED',
+              status: 'APR',
               isVerified: true,
               verifiedBy: 'MIC Moderator Lead',
               verifiedAt: new Date().toISOString(),
@@ -101,29 +582,30 @@ export default function Home() {
       )
     );
 
-    const log: ModerationLog = {
-      id: `log-${Date.now()}`,
-      resourceId,
-      resourceTitle: res.title,
-      action: 'APPROVED',
-      moderatorName: 'MIC Moderator Lead',
-      timestamp: new Date().toISOString(),
-      reason: moderatorNotes || 'Content vetted, verified accurate for AY 2026-27.',
-    };
-
-    setModerationLogs((prev) => [log, ...prev]);
+    await refreshModerationLogs();
   };
 
-  const handleReject = (resourceId: string, reason: string) => {
+  const handleReject = async (resourceId: string, reason: string) => {
     const res = resources.find((r) => r.id === resourceId);
     if (!res) return;
+    try {
+      await persistResourceAction(resourceId, 'reject', reason);
+      setModerationError(null);
+    } catch (error) {
+      setModerationError(
+        error instanceof Error
+          ? error.message
+          : 'Unable to reject resource.',
+      );
+      return;
+    }
 
     setResources((prev) =>
       prev.map((r) =>
         r.id === resourceId
           ? {
               ...r,
-              status: 'REJECTED',
+              status: 'REJ',
               isVerified: false,
               moderatorNotes: reason,
             }
@@ -131,46 +613,37 @@ export default function Home() {
       )
     );
 
-    const log: ModerationLog = {
-      id: `log-${Date.now()}`,
-      resourceId,
-      resourceTitle: res.title,
-      action: 'REJECTED',
-      moderatorName: 'MIC Moderator Lead',
-      timestamp: new Date().toISOString(),
-      reason,
-    };
-
-    setModerationLogs((prev) => [log, ...prev]);
+    await refreshModerationLogs();
   };
 
-  const handleRequestChanges = (resourceId: string, notes: string) => {
+  const handleRequestChanges = async (resourceId: string, notes: string) => {
     const res = resources.find((r) => r.id === resourceId);
     if (!res) return;
+    try {
+      await persistResourceAction(resourceId, 'request-changes', notes);
+      setModerationError(null);
+    } catch (error) {
+      setModerationError(
+        error instanceof Error
+          ? error.message
+          : 'Unable to update resource status.',
+      );
+      return;
+    }
 
     setResources((prev) =>
       prev.map((r) =>
         r.id === resourceId
           ? {
               ...r,
-              status: 'CHANGES_REQUESTED',
+              status: 'CHG',
               moderatorNotes: notes,
             }
           : r
       )
     );
 
-    const log: ModerationLog = {
-      id: `log-${Date.now()}`,
-      resourceId,
-      resourceTitle: res.title,
-      action: 'CHANGES_REQUESTED',
-      moderatorName: 'MIC Moderator Lead',
-      timestamp: new Date().toISOString(),
-      reason: notes,
-    };
-
-    setModerationLogs((prev) => [log, ...prev]);
+    await refreshModerationLogs();
   };
 
   // Handlers for Admin
@@ -183,23 +656,122 @@ export default function Home() {
   };
 
   // Handlers for Reports
-  const handleSubmitReport = (report: UserReport) => {
-    setReports((prev) => [report, ...prev]);
-    alert('Thank you for reporting. This item has been routed to the Moderator Queue for verification.');
+  const handleSubmitReport = async (
+    resource: Resource,
+    reason: UserReport['reason'],
+    notes: string,
+  ) => {
+    const response = await fetch(`/api/resources/${resource.id}/reports`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ reason, notes }),
+    });
+    const rawResult: unknown = await response.json();
+    const result =
+      rawResult && typeof rawResult === 'object'
+        ? (rawResult as Record<string, unknown>)
+        : null;
+    if (
+      !response.ok ||
+      !result ||
+      typeof result.id !== 'string' ||
+      typeof result.createdAt !== 'string'
+    ) {
+      const message =
+        result &&
+        typeof result.error === 'string'
+          ? result.error
+          : 'Unable to submit report.';
+      throw new Error(message);
+    }
+    const reportId = result.id;
+    const createdAt = result.createdAt;
+    if (currentRole === 'moderator' || currentRole === 'admin') {
+      setReports((previous) => [
+        {
+          id: reportId,
+          resourceId: resource.id,
+          resourceTitle: resource.title,
+          reason,
+          notes: notes.trim(),
+          reportedBy: 'You',
+          timestamp: createdAt,
+          resolved: false,
+        },
+        ...previous,
+      ]);
+    }
+    setModerationError(null);
   };
 
-  const handleResolveReport = (reportId: string) => {
-    setReports((prev) =>
-      prev.map((r) => (r.id === reportId ? { ...r, resolved: true } : r))
-    );
+  const handleResolveReport = async (reportId: string) => {
+    try {
+      const response = await fetch(`/api/reports/${reportId}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'resolve' }),
+      });
+      const result: unknown = await response.json();
+      if (!response.ok) {
+        const message =
+          result &&
+          typeof result === 'object' &&
+          'error' in result &&
+          typeof result.error === 'string'
+            ? result.error
+            : 'Unable to resolve report.';
+        throw new Error(message);
+      }
+      setReports((previous) =>
+        previous.map((report) =>
+          report.id === reportId ? { ...report, resolved: true } : report,
+        ),
+      );
+      setModerationError(null);
+    } catch (error) {
+      setModerationError(
+        error instanceof Error ? error.message : 'Unable to resolve report.',
+      );
+    }
+  };
+
+  const handleFlagReport = async (reportId: string) => {
+    try {
+      const response = await fetch(`/api/reports/${reportId}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'flag' }),
+      });
+      const result: unknown = await response.json();
+      if (!response.ok) {
+        const message =
+          result &&
+          typeof result === 'object' &&
+          'error' in result &&
+          typeof result.error === 'string'
+            ? result.error
+            : 'Unable to flag resource.';
+        throw new Error(message);
+      }
+      setReports((previous) =>
+        previous.map((report) =>
+          report.id === reportId ? { ...report, resolved: true } : report,
+        ),
+      );
+      await refreshResources();
+      setModerationError(null);
+    } catch (error) {
+      setModerationError(
+        error instanceof Error ? error.message : 'Unable to flag resource.',
+      );
+    }
   };
 
   return (
     <div className="min-h-screen flex flex-col bg-slate-50 text-slate-900">
-      {/* Top Navbar with Role Switcher */}
       <Navbar
         currentRole={currentRole}
-        onRoleChange={setCurrentRole}
+        currentUserName={currentUserName}
         activeTab={activeTab}
         onTabChange={(tab) => {
           setActiveTab(tab);
@@ -224,6 +796,14 @@ export default function Home() {
 
       {/* Main Container */}
       <main className="flex-1 mx-auto w-full max-w-7xl px-4 py-8 sm:px-6">
+        {(resourceLoadError || moderationError) && (
+          <div
+            className="mb-5 rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800"
+            role="alert"
+          >
+            {moderationError || resourceLoadError}
+          </div>
+        )}
         {/* VIEW 1: BROWSE / COURSE EXPLORER */}
         {activeTab === 'browse' && (
           <>
@@ -254,17 +834,22 @@ export default function Home() {
         )}
 
         {/* VIEW 2: CONTRIBUTOR DASHBOARD */}
-        {activeTab === 'my-uploads' && (
+        {activeTab === 'my-uploads' && currentRole && (
           <ContributorDashboard
             resources={resources}
-            currentUploaderEmail={contributorEmail}
             onOpenUpload={() => setIsUploadOpen(true)}
             onPreviewResource={setPreviewResource}
+            onSubmitForReview={handleSubmitForReview}
+            invitations={reviewInvitations}
+            onRespondToInvitation={handleReviewInvitation}
+            onRequestReviewer={handleRequestReviewer}
+            onReplaceFile={handleReplaceFile}
           />
         )}
 
         {/* VIEW 3: MODERATOR REVIEW QUEUE */}
-        {activeTab === 'moderator' && (
+        {activeTab === 'moderator' &&
+          (currentRole === 'moderator' || currentRole === 'admin') && (
           <ModeratorQueue
             resources={resources}
             moderationLogs={moderationLogs}
@@ -274,11 +859,15 @@ export default function Home() {
             onRequestChanges={handleRequestChanges}
             onPreviewResource={setPreviewResource}
             onResolveReport={handleResolveReport}
+            onFlagReport={handleFlagReport}
+            onClaimReview={handleClaimReview}
+            onAssignReviewer={handleAssignReviewer}
+            onApproveReviewerRequest={handleApproveReviewerRequest}
           />
         )}
 
         {/* VIEW 4: ADMIN CATALOG & ROLES */}
-        {activeTab === 'admin' && (
+        {activeTab === 'admin' && currentRole === 'admin' && (
           <AdminCatalog
             subjects={subjects}
             onAddSubject={handleAddSubject}
@@ -303,10 +892,12 @@ export default function Home() {
         resource={previewResource}
         onClose={() => setPreviewResource(null)}
         onDownload={(res) => {
-          if (res.fileUrl.startsWith('http')) {
-            window.open(res.fileUrl, '_blank');
-          } else {
-            alert(`Downloading "${res.title}"`);
+          if (isResourceId(res.id)) {
+            window.open(
+              resourceDownloadPath(res.id, 'DW'),
+              '_blank',
+              'noopener,noreferrer',
+            );
           }
         }}
       />
@@ -328,27 +919,7 @@ export default function Home() {
             <span>&bull;</span>
             <span>AY 2026&ndash;27</span>
           </div>
-          <div className="flex items-center gap-4">
-            <button
-              onClick={() => {
-                setCurrentRole('moderator');
-                setActiveTab('moderator');
-              }}
-              className="hover:text-blue-600 transition-colors"
-            >
-              Moderator Portal
-            </button>
-            <button
-              onClick={() => {
-                setCurrentRole('admin');
-                setActiveTab('admin');
-              }}
-              className="hover:text-blue-600 transition-colors"
-            >
-              Admin Catalog
-            </button>
-            <span>WCAG 2.1 AA Compliant</span>
-          </div>
+          <span>WCAG 2.1 AA Compliant</span>
         </div>
       </footer>
     </div>

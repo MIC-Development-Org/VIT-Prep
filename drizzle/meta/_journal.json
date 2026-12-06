@@ -13,7 +13,21 @@
       "idx": 1,
       "version": "7",
       "when": 1796510001000,
-      "tag": "0001_canonical_users_and_upload_records",
+      "tag": "0001_resource_catalog",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796510002000,
+      "tag": "0002_resource_review_workflow",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1796510003000,
+      "tag": "0003_canonical_auth_tables",
       "breakpoints": true
     }
   ]

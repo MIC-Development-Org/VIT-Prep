@@ -2,7 +2,15 @@ export type UserRole = 'student' | 'contributor' | 'moderator' | 'admin';
 
 export type ResourceType = 'Notes' | 'PPT' | 'Tutorial Sheet' | 'PYQ';
 
-export type ResourceStatus = 'PENDING' | 'APPROVED' | 'CHANGES_REQUESTED' | 'REJECTED';
+export type ResourceStatus =
+  | 'DFT'
+  | 'PND'
+  | 'APR'
+  | 'REJ'
+  | 'CHG'
+  | 'WDR'
+  | 'ARC'
+  | 'DEL';
 
 export type FileFormat = 'pdf' | 'pptx' | 'docx' | 'image';
 
@@ -45,6 +53,19 @@ export interface Resource {
   downloadCount: number;
   status: ResourceStatus;
   isVerified: boolean;
+  isMine?: boolean;
+  canPreview?: boolean;
+  canDownload?: boolean;
+  canReview?: boolean;
+  canClaimReview?: boolean;
+  canAssignReviewer?: boolean;
+  canManageReviewers?: boolean;
+  canRequestReviewer?: boolean;
+  hasPendingReviewerRequest?: boolean;
+  pendingReviewerRequestId?: string;
+  pendingReviewerRequestName?: string;
+  activeReviewerName?: string;
+  currentVersion?: number;
   moderatorNotes?: string;
   verifiedBy?: string;
   verifiedAt?: string;
@@ -54,10 +75,31 @@ export interface ModerationLog {
   id: string;
   resourceId: string;
   resourceTitle: string;
-  action: 'APPROVED' | 'REJECTED' | 'CHANGES_REQUESTED';
+  action: string;
   moderatorName: string;
   timestamp: string;
   reason?: string;
+}
+
+export interface ReviewInvitation {
+  id: string;
+  resourceId: string;
+  title: string;
+  subjectCode: string;
+  moduleNumber: number;
+  invitedAt: string | null;
+}
+
+export interface ResourceReviewEvent {
+  id: string;
+  eventType: string;
+  actorName: string | null;
+  targetUserName: string | null;
+  fromStatus: ResourceStatus | null;
+  toStatus: ResourceStatus | null;
+  resourceVersion: number;
+  comment: string | null;
+  createdAt: string;
 }
 
 export interface UserReport {

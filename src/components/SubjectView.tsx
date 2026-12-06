@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import { Subject, Resource, ResourceType } from '@/types';
+import { isResourceId, resourceDownloadPath } from '@/lib/resource-url';
 import {
   FileTextIcon,
   CheckBadgeIcon,
@@ -36,7 +37,9 @@ export function SubjectView({
 
   // Filter approved resources for this subject
   const subjectResources = resources.filter(
-    (r) => r.subjectId === subject.id && r.status === 'APPROVED'
+    (r) =>
+      r.subjectId === subject.id &&
+      (r.status === 'APR' || r.status === 'ARC')
   );
 
   // Extract unique academic years for PYQ filter
@@ -339,7 +342,12 @@ export function SubjectView({
                     {/* In-Browser Preview Button */}
                     <button
                       onClick={() => onPreviewResource(res)}
-                      className="inline-flex items-center gap-1.5 rounded-xl bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-200 transition-colors"
+                      disabled={
+                        !isResourceId(res.id) ||
+                        res.fileFormat !== 'pdf' ||
+                        !res.canPreview
+                      }
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-200 disabled:cursor-not-allowed disabled:opacity-50 transition-colors"
                     >
                       <EyeIcon className="w-4 h-4 text-slate-500" />
                       Preview
@@ -347,14 +355,16 @@ export function SubjectView({
 
                     {/* Download Button */}
                     <button
-                      onClick={() => {
-                        if (res.fileUrl.startsWith('http')) {
-                          window.open(res.fileUrl, '_blank');
-                        } else {
-                          alert(`Downloading "${res.title}" (${res.fileSize})`);
-                        }
-                      }}
-                      className="inline-flex items-center gap-1.5 rounded-xl bg-blue-50 px-3 py-1.5 text-xs font-semibold text-blue-700 hover:bg-blue-100 transition-colors border border-blue-200"
+                      onClick={() =>
+                        isResourceId(res.id) &&
+                        window.open(
+                          resourceDownloadPath(res.id, 'DW'),
+                          '_blank',
+                          'noopener,noreferrer',
+                        )
+                      }
+                      disabled={!isResourceId(res.id) || !res.canDownload}
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-blue-50 px-3 py-1.5 text-xs font-semibold text-blue-700 hover:bg-blue-100 disabled:cursor-not-allowed disabled:opacity-50 transition-colors border border-blue-200"
                     >
                       <DownloadIcon className="w-4 h-4 text-blue-600" />
                       Download

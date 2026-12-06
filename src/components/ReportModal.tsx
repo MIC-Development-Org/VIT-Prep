@@ -7,30 +7,38 @@ import { CloseIcon, FlagIcon } from './icons';
 interface ReportModalProps {
   resource: Resource | null;
   onClose: () => void;
-  onSubmitReport: (report: UserReport) => void;
+  onSubmitReport: (
+    resource: Resource,
+    reason: UserReport['reason'],
+    notes: string,
+  ) => Promise<void>;
 }
 
 export function ReportModal({ resource, onClose, onSubmitReport }: ReportModalProps) {
   const [reason, setReason] = useState<UserReport['reason']>('INCORRECT_CONTENT');
   const [notes, setNotes] = useState('');
-  const [reporterEmail, setReporterEmail] = useState('student@vitstudent.ac.in');
+  const [error, setError] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   if (!resource) return null;
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const newReport: UserReport = {
-      id: `rep-${Date.now()}`,
-      resourceId: resource.id,
-      resourceTitle: resource.title,
-      reason,
-      notes: notes.trim() || 'No additional details specified.',
-      reportedBy: reporterEmail,
-      timestamp: new Date().toISOString(),
-      resolved: false,
-    };
-    onSubmitReport(newReport);
-    onClose();
+    setError(null);
+    setIsSubmitting(true);
+    try {
+      await onSubmitReport(resource, reason, notes.trim());
+      setNotes('');
+      onClose();
+    } catch (submitError) {
+      setError(
+        submitError instanceof Error
+          ? submitError.message
+          : 'Unable to submit report.',
+      );
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -77,6 +85,7 @@ export function ReportModal({ resource, onClose, onSubmitReport }: ReportModalPr
             <textarea
               rows={3}
               required
+              maxLength={2000}
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               placeholder="Explain what is inaccurate or duplicate so moderators can verify..."
@@ -84,16 +93,7 @@ export function ReportModal({ resource, onClose, onSubmitReport }: ReportModalPr
             />
           </div>
 
-          <div className="space-y-1">
-            <label className="font-semibold text-slate-700">Your Student Email</label>
-            <input
-              type="email"
-              value={reporterEmail}
-              onChange={(e) => setReporterEmail(e.target.value)}
-              className="w-full rounded-xl border border-slate-200 p-2.5 text-xs font-mono"
-            />
-          </div>
-
+          {error && <p role="alert" className="text-rose-700">{error}</p>}
           <div className="flex items-center justify-end gap-2 pt-2">
             <button
               type="button"
@@ -104,9 +104,10 @@ export function ReportModal({ resource, onClose, onSubmitReport }: ReportModalPr
             </button>
             <button
               type="submit"
+              disabled={isSubmitting || !notes.trim()}
               className="px-4 py-2 bg-rose-600 text-white font-bold rounded-xl hover:bg-rose-700 shadow-xs"
             >
-              Submit Report
+              {isSubmitting ? 'Submitting…' : 'Submit Report'}
             </button>
           </div>
         </form>

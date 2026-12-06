@@ -22,8 +22,8 @@ const approvedPublic = {
   objectKey: 'uploads/user-1/12345678-1234-4234-8234-123456789abc-notes.pdf',
   contentType: 'application/pdf',
   contentLength: 100,
-  status: 'APPROVED',
-  visibility: 'PUBLIC',
+  status: 'APR',
+  visibility: 'PUB',
   cacheClassification: 'PUBLIC',
 }
 
@@ -119,12 +119,12 @@ test('bucket listings and client-controlled bucket paths are denied', async () =
   assert.equal(fetchCalls, 0)
 })
 
-test('legacy download URLs are forwarded to the configured app origin', async () => {
-  let forwardedRequest
+test('download URLs containing object keys are rejected without backend access', async () => {
+  let fetchCalls = 0
   const response = await withMockedFetch(
-    async (input) => {
-      forwardedRequest = input
-      return new Response('legacy app response')
+    async () => {
+      fetchCalls += 1
+      return new Response('unexpected')
     },
     () =>
       handleRequest(
@@ -139,18 +139,8 @@ test('legacy download URLs are forwarded to the configured app origin', async ()
       ),
   )
 
-  assert.equal(response.status, 200)
-  assert.equal(await response.text(), 'legacy app response')
-  assert.equal(
-    forwardedRequest.url,
-    'https://app.test/api/upload/download/uploads/user-1/notes.pdf',
-  )
-  assert.equal(
-    forwardedRequest.headers.get('cookie'),
-    'vitprep-guest=guest-token',
-  )
-  assert.equal(forwardedRequest.headers.get('range'), 'bytes=0-10')
-  assert.equal(forwardedRequest.headers.has('authorization'), false)
+  assert.equal(response.status, 404)
+  assert.equal(fetchCalls, 0)
 })
 
 test('authorization and resolved object key determine the fixed B2 request', async () => {
@@ -193,6 +183,7 @@ test('authorization and resolved object key determine the fixed B2 request', asy
   )
   assert.match(b2Call.input.headers.get('authorization'), /^AWS4-HMAC-SHA256 /)
   assert.equal(response.status, 200)
+  assert.equal(response.headers.get('content-disposition'), 'inline')
   assert.equal(await responseBody(response), 'pdf bytes')
 })
 
@@ -213,7 +204,7 @@ test('existing /resources UUID URLs remain authorized and deliverable', async ()
 
   assert.deepEqual(authorizationBody, {
     resourceId,
-    operation: 'file-delivery',
+    operation: 'PV',
     method: 'GET',
   })
   assert.equal(
@@ -351,12 +342,12 @@ test('HEAD returns B2 metadata without a body', async () => {
   assert.equal(await responseBody(response), '')
 })
 
-test('only approved public resources receive the shared-cache policy', async () => {
+test('public resources use private no-store delivery headers', async () => {
   const cases = [
     {
-      status: 'APPROVED',
-      visibility: 'PUBLIC',
-      expected: 'public, max-age=0, s-maxage=3600',
+      status: 'APR',
+      visibility: 'PUB',
+      expected: 'private, no-store',
     },
   ]
 
@@ -412,10 +403,7 @@ test('guest cookies without secure host-only attributes are not forwarded', asyn
   )
 
   assert.equal(response.headers.get('set-cookie'), null)
-  assert.equal(
-    response.headers.get('cache-control'),
-    'public, max-age=0, s-maxage=3600',
-  )
+  assert.equal(response.headers.get('cache-control'), 'private, no-store')
 })
 
 test('authorized private resources disable shared caching', async () => {
@@ -425,7 +413,8 @@ test('authorized private resources disable shared caching', async () => {
       if (String(input) === authorizationUrl) {
         return responseForAuthorization({
           ...approvedPublic,
-          visibility: 'PRIVATE',
+          status: 'DFT',
+          visibility: 'UNP',
           cacheClassification: 'PRIVATE',
         })
       }
@@ -446,7 +435,7 @@ test('authorized private resources disable shared caching', async () => {
 })
 
 test('unauthorized private, pending, and rejected resources never reach B2', async () => {
-  for (const status of ['APPROVED', 'PENDING', 'REJECTED']) {
+  for (const status of ['DFT', 'PND', 'REJ']) {
     let b2Calls = 0
     const response = await withMockedFetch(
       async (input) => {
@@ -455,7 +444,7 @@ test('unauthorized private, pending, and rejected resources never reach B2', asy
             ...approvedPublic,
             authorized: false,
             status,
-            visibility: 'PRIVATE',
+            visibility: 'UNP',
             cacheClassification: 'PRIVATE',
           })
         }
@@ -471,7 +460,7 @@ test('unauthorized private, pending, and rejected resources never reach B2', asy
 })
 
 test('pending and rejected states are denied even if backend marks them authorized', async () => {
-  for (const status of ['PENDING', 'CHANGES_REQUESTED', 'REJECTED']) {
+  for (const status of ['PND', 'CHG', 'REJ']) {
     let b2Calls = 0
     const response = await withMockedFetch(
       async (input) => {

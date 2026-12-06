@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import { Subject, ResourceType, Resource, FileFormat } from '@/types';
+import { isResourceId, resourceDownloadPath } from '@/lib/resource-url';
 import { CloseIcon, UploadCloudIcon, CheckBadgeIcon } from './icons';
 
 interface UploadModalProps {
@@ -30,10 +31,8 @@ export function UploadModal({
   const [resourceType, setResourceType] = useState<ResourceType>('Notes');
   const [academicYear, setAcademicYear] = useState<string>('Fall 2024-25 FAT');
   const [slot, setSlot] = useState<string>('A1 + TA1');
-  const [uploaderName, setUploaderName] = useState<string>('Rohan Sharma');
-  const [uploaderRegNo, setUploaderRegNo] = useState<string>('22BCE1042');
-  const [uploaderEmail, setUploaderEmail] = useState<string>('rohan.sharma2022@vitstudent.ac.in');
   const [selectedFile, setSelectedFile] = useState<{
+    file: File;
     name: string;
     size: string;
     format: FileFormat;
@@ -47,6 +46,7 @@ export function UploadModal({
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setError(null);
+    setSelectedFile(null);
     const file = e.target.files?.[0];
     if (!file) return;
 
@@ -66,13 +66,14 @@ export function UploadModal({
 
     const sizeMB = (file.size / (1024 * 1024)).toFixed(1) + ' MB';
     setSelectedFile({
+      file,
       name: file.name,
       size: sizeMB,
       format,
     });
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
 
@@ -86,20 +87,66 @@ export function UploadModal({
       return;
     }
 
-    // Email domain check (PRD FR-16)
-    if (!uploaderEmail.endsWith('@vitstudent.ac.in') && !uploaderEmail.endsWith('@vit.ac.in')) {
-      setError('Upload is restricted to verified VIT accounts (@vitstudent.ac.in or @vit.ac.in).');
+    const subject = subjects.find((item) => item.id === selectedSubjectId);
+    if (!subject) {
+      setError('Please select a valid subject.');
       return;
     }
 
     setIsSubmitting(true);
+    try {
+      const formData = new FormData();
+      formData.set('file', selectedFile.file);
+      formData.set('title', title);
+      formData.set('description', description);
+      formData.set('subjectId', subject.id);
+      formData.set('subjectCode', subject.code);
+      formData.set('subjectName', subject.name);
+      formData.set('moduleNumber', String(moduleNumber));
+      formData.set('resourceType', resourceType);
+      formData.set('academicYear', resourceType === 'PYQ' ? academicYear : '');
+      formData.set('slot', resourceType === 'PYQ' ? slot : '');
 
-    setTimeout(() => {
-      const subject = subjects.find((s) => s.id === selectedSubjectId) || subjects[0];
+      const response = await fetch('/api/upload/file', {
+        method: 'POST',
+        body: formData,
+      });
+      const result: unknown = await response.json();
+      if (!response.ok) {
+        const message =
+          result &&
+          typeof result === 'object' &&
+          'error' in result &&
+          typeof result.error === 'string'
+            ? result.error
+            : 'File upload failed.';
+        throw new Error(message);
+      }
+
+      if (
+        !result ||
+        typeof result !== 'object' ||
+        !('id' in result) ||
+        typeof result.id !== 'string' ||
+        !isResourceId(result.id) ||
+        !('fileUrl' in result) ||
+        typeof result.fileUrl !== 'string' ||
+        result.fileUrl !== resourceDownloadPath(result.id) ||
+        !('createdAt' in result) ||
+        typeof result.createdAt !== 'string' ||
+        !('uploaderName' in result) ||
+        typeof result.uploaderName !== 'string' ||
+        !('uploaderEmail' in result) ||
+        typeof result.uploaderEmail !== 'string' ||
+        !('status' in result) ||
+        result.status !== 'DFT'
+      ) {
+        throw new Error('Upload returned invalid resource metadata.');
+      }
 
       const newResource: Resource = {
-        id: `res-upload-${Date.now()}`,
-        title,
+        id: result.id,
+        title: title.trim(),
         description,
         subjectId: subject.id,
         subjectCode: subject.code,
@@ -108,22 +155,30 @@ export function UploadModal({
         resourceType,
         academicYear: resourceType === 'PYQ' ? academicYear : undefined,
         slot: resourceType === 'PYQ' ? slot : undefined,
-        uploaderName,
-        uploaderRegNo,
-        uploaderEmail,
-        createdAt: new Date().toISOString(),
+        uploaderName: result.uploaderName,
+        uploaderRegNo: '',
+        uploaderEmail: result.uploaderEmail,
+        createdAt: result.createdAt,
         fileFormat: selectedFile.format,
         fileSize: selectedFile.size,
-        fileUrl: `/uploads/${selectedFile.name}`,
+        fileUrl: result.fileUrl,
         downloadCount: 0,
-        status: 'PENDING', // PRD FR-9: Submissions enter Pending state
+        status: 'DFT',
         isVerified: false,
+        isMine: true,
       };
 
       onUploadSuccess(newResource);
-      setIsSubmitting(false);
       onClose();
-    }, 600);
+    } catch (uploadError) {
+      setError(
+        uploadError instanceof Error
+          ? uploadError.message
+          : 'File upload failed.',
+      );
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -138,7 +193,7 @@ export function UploadModal({
             <div>
               <h2 className="text-base font-bold text-slate-900">Upload Study Resource</h2>
               <p className="text-xs text-slate-500">
-                Contributions go to Moderator Queue before publishing
+                New files are saved as unpublished drafts
               </p>
             </div>
           </div>
@@ -168,7 +223,7 @@ export function UploadModal({
               <input
                 type="file"
                 onChange={handleFileChange}
-                accept=".pdf,.ppt,.pptx,.doc,.docx,.png,.jpg,.jpeg"
+                accept=".pdf,.ppt,.pptx,.doc,.docx,.png,.jpg,.jpeg,.webp"
                 className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
               />
               {selectedFile ? (
@@ -295,39 +350,6 @@ export function UploadModal({
             />
           </div>
 
-          {/* Contributor Metadata (Auth simulation) */}
-          <div className="p-3 bg-slate-50 rounded-2xl border border-slate-200 space-y-2">
-            <div className="flex items-center justify-between">
-              <span className="font-bold text-slate-800">Contributor Credentials</span>
-              <span className="text-[10px] text-blue-600 bg-blue-50 px-2 py-0.5 rounded font-mono">
-                VIT Verified Account
-              </span>
-            </div>
-            <div className="grid grid-cols-3 gap-2">
-              <input
-                type="text"
-                value={uploaderName}
-                onChange={(e) => setUploaderName(e.target.value)}
-                placeholder="Full Name"
-                className="rounded-lg border border-slate-200 p-2 text-xs bg-white"
-              />
-              <input
-                type="text"
-                value={uploaderRegNo}
-                onChange={(e) => setUploaderRegNo(e.target.value)}
-                placeholder="Reg No (e.g. 22BCE1042)"
-                className="rounded-lg border border-slate-200 p-2 text-xs bg-white font-mono uppercase"
-              />
-              <input
-                type="email"
-                value={uploaderEmail}
-                onChange={(e) => setUploaderEmail(e.target.value)}
-                placeholder="@vitstudent.ac.in"
-                className="rounded-lg border border-slate-200 p-2 text-xs bg-white"
-              />
-            </div>
-          </div>
-
           {/* Action buttons */}
           <div className="pt-2 flex items-center justify-end gap-3 border-t border-slate-200">
             <button
@@ -342,7 +364,7 @@ export function UploadModal({
               disabled={isSubmitting}
               className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-5 py-2.5 text-xs font-bold text-white shadow-sm hover:bg-blue-700 disabled:opacity-50 transition-all"
             >
-              {isSubmitting ? 'Uploading...' : 'Submit to Moderation Queue'}
+              {isSubmitting ? 'Saving...' : 'Save Draft'}
             </button>
           </div>
         </form>

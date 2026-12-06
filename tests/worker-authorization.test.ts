@@ -7,6 +7,7 @@ import {
 import {
   createWorkerAuthorizationHandler,
   type ResourceFile,
+  type WorkerAuthorizationDependencies,
 } from '../src/lib/worker-resource-authorization';
 
 const serviceToken = 'test-worker-service-token-fixture-32-bytes';
@@ -16,16 +17,21 @@ const guestIdentity: RequesterIdentity = {
   kind: 'guest',
   id: 'guest:9d4c0af0-2222-4222-8222-123456789abc',
 };
-const ownerIdentity: RequesterIdentity = { kind: 'user', id: ownerId };
+const ownerIdentity: RequesterIdentity = {
+  kind: 'user',
+  id: ownerId,
+  role: 'contributor',
+};
 const publicApproved: ResourceFile = {
   id: resourceId,
   uploaderId: ownerId,
   objectKey: 'uploads/user-owner/12345678-1234-4234-8234-notes.pdf',
   contentType: 'application/pdf',
   contentLength: 100,
-  status: 'APPROVED',
-  visibility: 'PUBLIC',
+  status: 'APR',
+  visibility: 'PUB',
   deletedAt: null,
+  currentVersion: 1,
 };
 
 function makeHandler({
@@ -33,11 +39,13 @@ function makeHandler({
   resource = publicApproved,
   token = serviceToken,
   identityError,
+  hasActiveReviewer = async () => false,
 }: {
   identity?: RequesterIdentity;
   resource?: ResourceFile | null;
   token?: string | undefined;
   identityError?: Error;
+  hasActiveReviewer?: WorkerAuthorizationDependencies['hasActiveReviewer'];
 } = {}) {
   const calls = {
     identities: 0,
@@ -54,6 +62,7 @@ function makeHandler({
       calls.resourceIds.push(id);
       return resource;
     },
+    hasActiveReviewer,
   });
   return { handler, calls };
 }
@@ -72,7 +81,7 @@ function post(body: unknown, headers: HeadersInit = {}) {
 
 const validPayload = {
   resourceId,
-  operation: 'file-delivery',
+  operation: 'PV',
   method: 'GET',
 };
 
@@ -89,8 +98,8 @@ test('a validated guest may access approved public metadata only', async () => {
     objectKey: publicApproved.objectKey,
     contentType: 'application/pdf',
     contentLength: 100,
-    status: 'APPROVED',
-    visibility: 'PUBLIC',
+    status: 'APR',
+    visibility: 'PUB',
     cacheClassification: 'PUBLIC',
   });
   assert.equal(calls.identities, 1);
@@ -104,11 +113,17 @@ test('authenticated public access uses the validated canonical user identity', a
   assert.equal(response.status, 200);
 });
 
+test('anonymous requests cannot use public resources without a validated guest identity', async () => {
+  const { handler } = makeHandler({ identity: { kind: 'anonymous' } });
+  assert.equal((await handler(post(validPayload))).status, 404);
+});
+
 test('missing, disabled, or mismatched database users invalidate Auth.js identity', () => {
   assert.deepEqual(
     validateAuthenticatedUserIdentity(ownerId, {
       id: ownerId,
       disabled: false,
+      role: 'contributor',
     }),
     ownerIdentity,
   );
@@ -116,6 +131,7 @@ test('missing, disabled, or mismatched database users invalidate Auth.js identit
     validateAuthenticatedUserIdentity(ownerId, {
       id: ownerId,
       disabled: true,
+      role: 'contributor',
     }),
     { kind: 'invalid' },
   );
@@ -127,13 +143,18 @@ test('missing, disabled, or mismatched database users invalidate Auth.js identit
     validateAuthenticatedUserIdentity(ownerId, {
       id: 'another-user',
       disabled: false,
+      role: 'student',
     }),
     { kind: 'invalid' },
   );
 });
 
-test('private approved resources are owner-only and marked private', async () => {
-  const privateFile = { ...publicApproved, visibility: 'PRIVATE' as const };
+test('unpublished drafts are owner-only and marked private', async () => {
+  const privateFile = {
+    ...publicApproved,
+    status: 'DFT' as const,
+    visibility: 'UNP' as const,
+  };
   const asOwner = makeHandler({
     identity: ownerIdentity,
     resource: privateFile,
@@ -144,7 +165,7 @@ test('private approved resources are owner-only and marked private', async () =>
   assert.equal((await ownerResponse.json()).cacheClassification, 'PRIVATE');
 
   const asOtherUser = makeHandler({
-    identity: { kind: 'user', id: 'another-user' },
+    identity: { kind: 'user', id: 'another-user', role: 'student' },
     resource: privateFile,
   });
   assert.equal((await asOtherUser.handler(post(validPayload))).status, 404);
@@ -156,19 +177,23 @@ test('private approved resources are owner-only and marked private', async () =>
   assert.equal((await asGuest.handler(post(validPayload))).status, 404);
 });
 
-test('role claims and unsigned identity headers do not grant private access', async () => {
-  const privateFile = { ...publicApproved, visibility: 'PRIVATE' as const };
-  const elevatedIdentities = [
-    { kind: 'user' as const, id: 'moderator-user', role: 'moderator' },
-    { kind: 'user' as const, id: 'admin-user', role: 'admin' },
-  ];
-  for (const identity of elevatedIdentities) {
-    const { handler } = makeHandler({
-      identity,
-      resource: privateFile,
-    });
-    assert.equal((await handler(post(validPayload))).status, 404);
-  }
+test('database role permissions and unsigned identity headers are handled separately', async () => {
+  const privateFile = {
+    ...publicApproved,
+    status: 'DFT' as const,
+    visibility: 'UNP' as const,
+  };
+  const moderator = makeHandler({
+    identity: { kind: 'user', id: 'moderator-user', role: 'moderator' },
+    resource: privateFile,
+  });
+  assert.equal((await moderator.handler(post(validPayload))).status, 404);
+
+  const administrator = makeHandler({
+    identity: { kind: 'user', id: 'admin-user', role: 'admin' },
+    resource: privateFile,
+  });
+  assert.equal((await administrator.handler(post(validPayload))).status, 200);
 
   const { handler } = makeHandler({
     identity: guestIdentity,
@@ -187,9 +212,9 @@ test('role claims and unsigned identity headers do not grant private access', as
 
 test('pending, changes-requested, rejected, deleted, and missing resources are denied', async () => {
   const statuses: ResourceFile['status'][] = [
-    'PENDING',
-    'CHANGES_REQUESTED',
-    'REJECTED',
+    'PND',
+    'CHG',
+    'REJ',
   ];
   for (const status of statuses) {
     const { handler } = makeHandler({
@@ -267,7 +292,11 @@ test('service authentication is required and fails closed when unconfigured', as
 test('identity validation failures are unavailable, not anonymous access', async () => {
   const { handler } = makeHandler({
     identityError: new Error('identity lookup failed'),
-    resource: { ...publicApproved, visibility: 'PRIVATE' },
+    resource: {
+      ...publicApproved,
+      status: 'DFT',
+      visibility: 'UNP',
+    },
   });
   const response = await handler(post(validPayload));
 
@@ -281,10 +310,11 @@ test('each request uses fresh resource state', async () => {
     serviceToken,
     getRequesterIdentity: async () => guestIdentity,
     getResourceById: async () => resource,
+    hasActiveReviewer: async () => false,
   });
 
   assert.equal((await handler(post(validPayload))).status, 200);
-  resource = { ...resource, visibility: 'PRIVATE' };
+  resource = { ...resource, status: 'DFT', visibility: 'UNP' };
   assert.equal((await handler(post(validPayload))).status, 404);
 });
 
