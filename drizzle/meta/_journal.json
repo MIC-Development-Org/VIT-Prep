@@ -8,6 +8,13 @@
       "when": 1796510000000,
       "tag": "0000_auth_resource_registry",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1796510001000,
+      "tag": "0001_canonical_users_and_upload_records",
+      "breakpoints": true
     }
   ]
 }

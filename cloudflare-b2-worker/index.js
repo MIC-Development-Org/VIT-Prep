@@ -11,8 +11,9 @@ const UNSIGNABLE_HEADERS = [
   'if-range',
   'if-unmodified-since',
 ]
+const DOWNLOAD_PATH_PREFIX = '/api/upload/download/'
 const RESOURCE_ID_PATTERN =
-  /^\/resources\/([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})$/i
+  /^(?:\/api\/upload\/download|\/resources)\/([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})$/i
 const RESOURCE_VISIBILITIES = new Set(['PUBLIC', 'PRIVATE'])
 const RANGE_RETRY_ATTEMPTS = 3
 const PUBLIC_CACHE_CONTROL = 'public, max-age=0, s-maxage=3600'
@@ -89,6 +90,80 @@ function filterHeaders(headers, env) {
 
 function getResourceId(pathname) {
   return RESOURCE_ID_PATTERN.exec(pathname)?.[1] ?? null
+}
+
+function getGuestSetCookie(headers) {
+  const setCookie = headers.get('set-cookie')
+  if (!setCookie) return null
+
+  const [cookiePair, ...attributes] = setCookie
+    .split(';')
+    .map((attribute) => attribute.trim())
+  const guestToken = cookiePair.slice('vitprep-guest='.length)
+  if (
+    !cookiePair.startsWith('vitprep-guest=') ||
+    !/^[A-Za-z0-9._-]{1,4096}$/.test(guestToken)
+  ) {
+    return null
+  }
+
+  const normalizedAttributes = attributes.map((attribute) =>
+    attribute.toLowerCase(),
+  )
+  if (
+    !normalizedAttributes.includes('httponly') ||
+    !normalizedAttributes.includes('secure') ||
+    !normalizedAttributes.includes('samesite=lax') ||
+    !normalizedAttributes.includes('path=/') ||
+    normalizedAttributes.some((attribute) => attribute.startsWith('domain='))
+  ) {
+    return null
+  }
+
+  return setCookie
+}
+
+function getApplicationOrigin(env) {
+  if (isPlaceholder(env.VITPREP_AUTHORIZATION_URL)) return null
+  try {
+    const url = new URL(env.VITPREP_AUTHORIZATION_URL)
+    if (url.protocol !== 'https:' || url.username || url.password) return null
+    return url.origin
+  } catch {
+    return null
+  }
+}
+
+async function forwardLegacyDownload(request, env) {
+  const origin = getApplicationOrigin(env)
+  if (!origin) {
+    return errorResponse(503, 'File delivery is not configured.')
+  }
+
+  const url = new URL(request.url)
+  url.protocol = 'https:'
+  url.hostname = new URL(origin).hostname
+  url.port = new URL(origin).port
+  url.username = ''
+  url.password = ''
+
+  const headers = new Headers(request.headers)
+  headers.delete('authorization')
+  headers.delete('host')
+
+  try {
+    return await fetch(
+      new Request(url, {
+        method: request.method,
+        headers,
+      }),
+    )
+  } catch {
+    return errorResponse(
+      502,
+      'Legacy file delivery is temporarily unavailable.',
+    )
+  }
 }
 
 async function authorizeResource(request, env, resourceId) {
@@ -197,6 +272,7 @@ async function authorizeResource(request, env, resourceId) {
     isPublicApproved:
       authorization.status === 'APPROVED' &&
       authorization.visibility === 'PUBLIC',
+    guestCookie: getGuestSetCookie(response.headers),
   }
 }
 
@@ -219,16 +295,19 @@ function addCachePolicy(
   requestMethod,
   fileMetadata,
   isRangeRequest,
+  guestCookie,
 ) {
   const headers = new Headers(response.headers)
-  const cacheControl = isPublicApproved
-    ? PUBLIC_CACHE_CONTROL
-    : PRIVATE_CACHE_CONTROL
+  const cacheControl =
+    isPublicApproved && !guestCookie
+      ? PUBLIC_CACHE_CONTROL
+      : PRIVATE_CACHE_CONTROL
   headers.set('Cache-Control', cacheControl)
   headers.set('CDN-Cache-Control', cacheControl)
   headers.set('Cloudflare-CDN-Cache-Control', cacheControl)
   headers.set('X-Content-Type-Options', 'nosniff')
   headers.set('Content-Type', fileMetadata.contentType)
+  if (guestCookie) headers.set('Set-Cookie', guestCookie)
   if (!isRangeRequest && !headers.has('Content-Length')) {
     headers.set('Content-Length', String(fileMetadata.contentLength))
   }
@@ -250,6 +329,7 @@ function sanitizeB2Response(
   requestMethod,
   fileMetadata,
   isRangeRequest,
+  guestCookie,
 ) {
   if (response.status === 416) {
     const headers = new Headers()
@@ -263,6 +343,7 @@ function sanitizeB2Response(
       requestMethod,
       fileMetadata,
       isRangeRequest,
+      guestCookie,
     )
   }
 
@@ -281,6 +362,7 @@ function sanitizeB2Response(
     requestMethod,
     fileMetadata,
     isRangeRequest,
+    guestCookie,
   )
 }
 
@@ -355,15 +437,19 @@ export async function handleRequest(request, env) {
     })
   }
 
+  const requestUrl = new URL(request.url)
+  if (requestUrl.search) return errorResponse(404, 'File not found.')
+  const resourceId = getResourceId(requestUrl.pathname)
+  if (!resourceId) {
+    if (requestUrl.pathname.startsWith(DOWNLOAD_PATH_PREFIX)) {
+      return forwardLegacyDownload(request, env)
+    }
+    return errorResponse(404, 'File not found.')
+  }
+
   if (!isValidConfiguration(env)) {
     return errorResponse(503, 'File delivery is not configured.')
   }
-
-  const requestUrl = new URL(request.url)
-  const resourceId = requestUrl.search
-    ? null
-    : getResourceId(requestUrl.pathname)
-  if (!resourceId) return errorResponse(404, 'File not found.')
 
   const authorization = await authorizeResource(request, env, resourceId)
   if (authorization.error) return authorization.error
@@ -400,6 +486,7 @@ export async function handleRequest(request, env) {
     request.method,
     authorization,
     Boolean(request.headers.get('range')),
+    authorization.guestCookie,
   )
 }
 

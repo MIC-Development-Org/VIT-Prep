@@ -69,26 +69,33 @@ client-supplied bucket names and object keys.
 
 ## VIT-Prep integration status
 
-The Worker accepts resource URLs in this shape:
+The Worker supports the existing website-domain `/resources/<resource-uuid>`
+route and the application download route:
 
 ```text
-https://<configured-worker-host>/resources/<resource-uuid>
+https://<application-domain>/api/upload/download/<resource-uuid>
+https://<application-domain>/resources/<resource-uuid>
 ```
 
-The browser supplies a resource identifier, not a B2 key. Before contacting
-B2, the Worker sends the request cookie and resource ID to the configured
-application authorization endpoint. That endpoint must verify identity,
-query current database permissions and resource state, and return a trusted
-object mapping. The required contract and remaining application work are
-documented in [architecture.md](./docs/architecture.md).
+The browser supplies a resource UUID, not a B2 key. Before contacting B2, the
+Worker sends the request cookie and UUID to the application authorization
+endpoint, which checks current identity and reads the trusted object mapping
+from `upload_records`. Non-UUID legacy paths under `/api/upload/download/` are forwarded to the
+configured application origin, where the download route resolves the old key
+and applies the same authorization policy. The Worker does not turn a legacy
+path into a B2 request.
 
 The application-side endpoint exists at
-`POST /api/internal/worker/authorize`. It is documented in the repository's
-[`docs/worker-authorization.md`](../docs/worker-authorization.md). The endpoint requires the same service secret
-as `VITPREP_AUTHORIZATION_TOKEN`, plus the forwarded browser session for
-private resources. No production Worker hostname or authorization URL was
-supplied; until those settings and the database migration are configured, this
-Worker remains fail-closed. Existing VIT-Prep file URLs are unchanged.
+`POST /api/internal/worker/authorize`. Auth.js uses the canonical `users`,
+`accounts`, and `sessions` tables; guests use a low-privilege encrypted JWT
+cookie. See [architecture.md](./docs/architecture.md) and the repository's
+[`docs/worker-authorization.md`](../docs/worker-authorization.md) for the
+authorization and migration details.
+
+`workers_dev` is disabled. Same-domain routes for both URL prefixes must be
+configured manually after application origin, database migration, secrets, and
+cache behavior are reviewed. New file URLs use the UUID after
+`/api/upload/download/`.
 
 ## Caching and invalidation
 
@@ -105,15 +112,19 @@ each B2 fetch, including every Range request. See
 
 ## Manual deployment (not performed)
 
-After the application authorization endpoint, domain, B2 settings, secrets, and
-cache purge integration are ready:
+After the application authorization endpoint, domain, B2 settings, secrets,
+same-domain route, and cache behavior are ready:
 
 1. Replace only the documented placeholders in `wrangler.toml`.
 2. Set `B2_APPLICATION_KEY` and `VITPREP_AUTHORIZATION_TOKEN` as Wrangler
    secrets using the commands above.
-3. Configure the B2 bucket's Cache-Control metadata as documented in the
+3. Configure routes for both
+   `<application-domain>/api/upload/download/*` and
+   `<application-domain>/resources/*` in the same zone as the application.
+   Review cache rules to ensure they cannot bypass Worker authorization.
+4. Configure the B2 bucket's Cache-Control metadata as documented in the
    official sample and review the public/private policy in
    [security.md](./docs/security.md).
-4. Run `npx wrangler deploy` manually from this directory.
+5. Run `npx wrangler deploy` manually from this directory.
 
 No deploy or Cloudflare account operation was run for this change.

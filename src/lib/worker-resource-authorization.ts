@@ -1,19 +1,17 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
+import {
+  canReadUploadResource,
+  type RequesterIdentity,
+} from './resource-access';
 
 const RESOURCE_ID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const OBJECT_KEY_PATTERN = /^uploads\/[A-Za-z0-9._-]+(?:\/[A-Za-z0-9._-]+)*$/;
 const MIME_TYPE_PATTERN = /^[a-z0-9!#$&^_.+-]+\/[a-z0-9!#$&^_.+-]+$/i;
 
-export type CurrentUser = {
-  id: string;
-  role: 'student' | 'contributor' | 'moderator' | 'admin';
-  disabled: boolean;
-};
-
 export type ResourceFile = {
   id: string;
-  uploaderId: string;
+  uploaderId: string | null;
   objectKey: string;
   contentType: string;
   contentLength: number;
@@ -24,8 +22,7 @@ export type ResourceFile = {
 
 export type WorkerAuthorizationDependencies = {
   serviceToken: string | undefined;
-  getSessionUserId: (request: Request) => Promise<string | null>;
-  getUserById: (id: string) => Promise<CurrentUser | null>;
+  getRequesterIdentity: (request: Request) => Promise<RequesterIdentity>;
   getResourceById: (id: string) => Promise<ResourceFile | null>;
 };
 
@@ -35,7 +32,7 @@ type AuthorizationRequest = {
   method: 'GET' | 'HEAD';
 };
 
-function noStoreHeaders(): HeadersInit {
+function noStoreHeaders(): Record<string, string> {
   return {
     'Cache-Control': 'no-store',
     'CDN-Cache-Control': 'no-store',
@@ -186,10 +183,9 @@ export function createWorkerAuthorizationHandler(
     if (!input) return jsonResponse({ error: 'Invalid request.' }, 400);
 
     try {
-      const sessionUserId = await dependencies.getSessionUserId(request);
-      const [resource, user] = await Promise.all([
+      const [identity, resource] = await Promise.all([
+        dependencies.getRequesterIdentity(request),
         dependencies.getResourceById(input.resourceId),
-        sessionUserId ? dependencies.getUserById(sessionUserId) : Promise.resolve(null),
       ]);
 
       if (
@@ -204,15 +200,8 @@ export function createWorkerAuthorizationHandler(
         return deny();
       }
 
-      if (sessionUserId && (!user || user.id !== sessionUserId || user.disabled)) {
-        return deny();
-      }
-
-      if (resource.status !== 'APPROVED') return deny();
-
+      if (!canReadUploadResource(resource, identity)) return deny();
       const isPublic = resource.visibility === 'PUBLIC';
-      const isOwner = Boolean(user && user.id === resource.uploaderId);
-      if (!isPublic && !isOwner) return deny();
 
       return jsonResponse(
         {

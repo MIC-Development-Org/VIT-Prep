@@ -35,15 +35,10 @@ test('Worker authorizes each GET, Range, and HEAD against current backend state 
   const originalFetch = globalThis.fetch;
   const backend = createWorkerAuthorizationHandler({
     serviceToken: workerToken,
-    getSessionUserId: async (request) => {
+    getRequesterIdentity: async (request) => {
       assert.equal(request.headers.get('cookie'), 'authjs.session-token=test-session');
-      return userId;
+      return { kind: 'user', id: userId };
     },
-    getUserById: async (id) => ({
-      id,
-      role: 'contributor',
-      disabled: false,
-    }),
     getResourceById: async (id) => (id === resourceId ? resource : null),
   });
 
@@ -74,19 +69,19 @@ test('Worker authorizes each GET, Range, and HEAD against current backend state 
   try {
     const baseHeaders = { Cookie: 'authjs.session-token=test-session' };
     const getResponse = await handleRequest(
-      new Request(`https://worker.test/resources/${resourceId}`, {
+      new Request(`https://worker.test/api/upload/download/${resourceId}`, {
         headers: baseHeaders,
       }),
       workerEnv,
     );
     const rangeResponse = await handleRequest(
-      new Request(`https://worker.test/resources/${resourceId}`, {
+      new Request(`https://worker.test/api/upload/download/${resourceId}`, {
         headers: { ...baseHeaders, Range: 'bytes=0-10' },
       }),
       workerEnv,
     );
     const headResponse = await handleRequest(
-      new Request(`https://worker.test/resources/${resourceId}`, {
+      new Request(`https://worker.test/api/upload/download/${resourceId}`, {
         method: 'HEAD',
         headers: baseHeaders,
       }),
@@ -110,8 +105,7 @@ test('backend denial and malformed contract prevent any B2 request', async () =>
   let b2Calls = 0;
   const backend = createWorkerAuthorizationHandler({
     serviceToken: workerToken,
-    getSessionUserId: async () => null,
-    getUserById: async () => null,
+    getRequesterIdentity: async () => ({ kind: 'anonymous' }),
     getResourceById: async () => ({ ...resource, visibility: 'PRIVATE' }),
   });
 
@@ -125,7 +119,7 @@ test('backend denial and malformed contract prevent any B2 request', async () =>
 
   try {
     const response = await handleRequest(
-      new Request(`https://worker.test/resources/${resourceId}`),
+      new Request(`https://worker.test/api/upload/download/${resourceId}`),
       workerEnv,
     );
     assert.equal(response.status, 404);

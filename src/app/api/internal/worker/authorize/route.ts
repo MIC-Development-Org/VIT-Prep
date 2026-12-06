@@ -1,7 +1,7 @@
 import { eq } from 'drizzle-orm';
-import { auth } from '@/auth';
 import { getDb } from '@/db/client';
-import { resourceFiles, users } from '@/db/schema';
+import { uploadRecords } from '@/db/schema';
+import { resolveRequesterIdentity } from '@/lib/requester-identity';
 import { createWorkerAuthorizationHandler } from '@/lib/worker-resource-authorization';
 
 export const runtime = 'nodejs';
@@ -9,47 +9,21 @@ export const runtime = 'nodejs';
 export async function POST(request: Request) {
   return createWorkerAuthorizationHandler({
     serviceToken: process.env.WORKER_AUTH_TOKEN,
-    getSessionUserId: async () => {
-      const session = await auth();
-      return session?.user?.id ?? null;
-    },
-    getUserById: async (id) => {
-      const [user] = await getDb()
-        .select({
-          id: users.id,
-          role: users.role,
-          disabled: users.disabled,
-        })
-        .from(users)
-        .where(eq(users.id, id))
-        .limit(1);
-
-      if (
-        !user ||
-        !['student', 'contributor', 'moderator', 'admin'].includes(user.role)
-      ) {
-        return null;
-      }
-      return {
-        id: user.id,
-        role: user.role as 'student' | 'contributor' | 'moderator' | 'admin',
-        disabled: user.disabled,
-      };
-    },
+    getRequesterIdentity: resolveRequesterIdentity,
     getResourceById: async (id) => {
       const [resource] = await getDb()
         .select({
-          id: resourceFiles.id,
-          uploaderId: resourceFiles.uploaderId,
-          objectKey: resourceFiles.objectKey,
-          contentType: resourceFiles.contentType,
-          contentLength: resourceFiles.contentLength,
-          status: resourceFiles.status,
-          visibility: resourceFiles.visibility,
-          deletedAt: resourceFiles.deletedAt,
+          id: uploadRecords.id,
+          uploaderId: uploadRecords.uploaderId,
+          objectKey: uploadRecords.objectKey,
+          contentType: uploadRecords.contentType,
+          contentLength: uploadRecords.size,
+          status: uploadRecords.status,
+          visibility: uploadRecords.visibility,
+          deletedAt: uploadRecords.deletedAt,
         })
-        .from(resourceFiles)
-        .where(eq(resourceFiles.id, id))
+        .from(uploadRecords)
+        .where(eq(uploadRecords.id, id))
         .limit(1);
 
       if (

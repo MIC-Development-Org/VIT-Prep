@@ -1,7 +1,14 @@
 name = "vitprep-b2-worker"
 main = "index.js"
 compatibility_date = "2023-09-04"
-workers_dev = true
+workers_dev = false
+
+# Configure a same-domain route after the application origin and cache behavior
+# have been reviewed:
+# routes = [
+#   { pattern = "<app-domain>/api/upload/download/*", zone_name = "<zone>" },
+#   { pattern = "<app-domain>/resources/*", zone_name = "<zone>" },
+# ]
 
 [vars]
 B2_APPLICATION_KEY_ID = "<your B2 application key ID>"

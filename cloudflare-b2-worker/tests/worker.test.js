@@ -41,7 +41,7 @@ async function withMockedFetch(mockFetch, callback) {
   }
 }
 
-function request(path = `/resources/${resourceId}`, init = {}) {
+function request(path = `/api/upload/download/${resourceId}`, init = {}) {
   return new Request(`https://worker.example.invalid${path}`, init)
 }
 
@@ -58,7 +58,7 @@ test('only GET and HEAD are accepted', async () => {
     },
     () =>
       handleRequest(
-        request(`/resources/${resourceId}`, { method: 'PUT' }),
+        request(`/api/upload/download/${resourceId}`, { method: 'PUT' }),
         testEnv,
       ),
   )
@@ -99,7 +99,7 @@ test('bucket listings and client-controlled bucket paths are denied', async () =
       assert.equal(
         (
           await handleRequest(
-            request(`/other-bucket/resources/${resourceId}`),
+            request(`/other-bucket/api/upload/download/${resourceId}`),
             testEnv,
           )
         ).status,
@@ -108,7 +108,7 @@ test('bucket listings and client-controlled bucket paths are denied', async () =
       assert.equal(
         (
           await handleRequest(
-            request(`/resources/${resourceId}?bucket=other`),
+            request(`/api/upload/download/${resourceId}?bucket=other`),
             testEnv,
           )
         ).status,
@@ -117,6 +117,40 @@ test('bucket listings and client-controlled bucket paths are denied', async () =
     },
   )
   assert.equal(fetchCalls, 0)
+})
+
+test('legacy download URLs are forwarded to the configured app origin', async () => {
+  let forwardedRequest
+  const response = await withMockedFetch(
+    async (input) => {
+      forwardedRequest = input
+      return new Response('legacy app response')
+    },
+    () =>
+      handleRequest(
+        request('/api/upload/download/uploads/user-1/notes.pdf', {
+          headers: {
+            Authorization: 'Bearer client-controlled',
+            Cookie: 'vitprep-guest=guest-token',
+            Range: 'bytes=0-10',
+          },
+        }),
+        testEnv,
+      ),
+  )
+
+  assert.equal(response.status, 200)
+  assert.equal(await response.text(), 'legacy app response')
+  assert.equal(
+    forwardedRequest.url,
+    'https://app.test/api/upload/download/uploads/user-1/notes.pdf',
+  )
+  assert.equal(
+    forwardedRequest.headers.get('cookie'),
+    'vitprep-guest=guest-token',
+  )
+  assert.equal(forwardedRequest.headers.get('range'), 'bytes=0-10')
+  assert.equal(forwardedRequest.headers.has('authorization'), false)
 })
 
 test('authorization and resolved object key determine the fixed B2 request', async () => {
@@ -133,7 +167,7 @@ test('authorization and resolved object key determine the fixed B2 request', asy
     },
     () =>
       handleRequest(
-        request(`/resources/${resourceId}`, {
+        request(`/api/upload/download/${resourceId}`, {
           headers: { Cookie: 'vitprep-session=test-session' },
         }),
         testEnv,
@@ -160,6 +194,34 @@ test('authorization and resolved object key determine the fixed B2 request', asy
   assert.match(b2Call.input.headers.get('authorization'), /^AWS4-HMAC-SHA256 /)
   assert.equal(response.status, 200)
   assert.equal(await responseBody(response), 'pdf bytes')
+})
+
+test('existing /resources UUID URLs remain authorized and deliverable', async () => {
+  let authorizationBody
+  let b2Url
+  const response = await withMockedFetch(
+    async (input, init) => {
+      if (String(input) === authorizationUrl) {
+        authorizationBody = JSON.parse(init.body)
+        return responseForAuthorization(approvedPublic)
+      }
+      b2Url = input instanceof Request ? input.url : String(input)
+      return new Response('existing resource content')
+    },
+    () => handleRequest(request(`/resources/${resourceId}`), testEnv),
+  )
+
+  assert.deepEqual(authorizationBody, {
+    resourceId,
+    operation: 'file-delivery',
+    method: 'GET',
+  })
+  assert.equal(
+    b2Url,
+    `https://vitprep-test-bucket.${testEnv.B2_ENDPOINT}/${approvedPublic.objectKey}`,
+  )
+  assert.equal(response.status, 200)
+  assert.equal(await responseBody(response), 'existing resource content')
 })
 
 test('rejects unsafe database-resolved object keys without contacting B2', async () => {
@@ -200,7 +262,7 @@ test('forwards and signs Range, preserving a valid 206 response', async () => {
     },
     () =>
       handleRequest(
-        request(`/resources/${resourceId}`, {
+        request(`/api/upload/download/${resourceId}`, {
           headers: { Range: 'bytes=0-3' },
         }),
         testEnv,
@@ -229,7 +291,7 @@ test('retries Range responses without Content-Range and preserves the successful
     },
     () =>
       handleRequest(
-        request(`/resources/${resourceId}`, {
+        request(`/api/upload/download/${resourceId}`, {
           headers: { Range: 'bytes=0-3' },
         }),
         testEnv,
@@ -252,7 +314,7 @@ test('fails closed when Range retries never return Content-Range', async () => {
     },
     () =>
       handleRequest(
-        request(`/resources/${resourceId}`, {
+        request(`/api/upload/download/${resourceId}`, {
           headers: { Range: 'bytes=0-3' },
         }),
         testEnv,
@@ -278,7 +340,7 @@ test('HEAD returns B2 metadata without a body', async () => {
     },
     () =>
       handleRequest(
-        request(`/resources/${resourceId}`, { method: 'HEAD' }),
+        request(`/api/upload/download/${resourceId}`, { method: 'HEAD' }),
         testEnv,
       ),
   )
@@ -312,6 +374,48 @@ test('only approved public resources receive the shared-cache policy', async () 
     assert.equal(response.status, 200, testCase.status)
     assert.equal(response.headers.get('cache-control'), testCase.expected)
   }
+})
+
+test('first-time guest cookies reach the browser without caching the response', async () => {
+  const guestCookie =
+    'vitprep-guest=valid-token; Path=/; Max-Age=3600; HttpOnly; Secure; SameSite=Lax'
+  const response = await withMockedFetch(
+    async (input) => {
+      if (String(input) === authorizationUrl) {
+        return Response.json(approvedPublic, {
+          headers: { 'Set-Cookie': guestCookie },
+        })
+      }
+      return new Response('authorized content')
+    },
+    () => handleRequest(request(), testEnv),
+  )
+
+  assert.equal(response.headers.get('set-cookie'), guestCookie)
+  assert.equal(response.headers.get('cache-control'), 'private, no-store')
+})
+
+test('guest cookies without secure host-only attributes are not forwarded', async () => {
+  const response = await withMockedFetch(
+    async (input) => {
+      if (String(input) === authorizationUrl) {
+        return Response.json(approvedPublic, {
+          headers: {
+            'Set-Cookie':
+              'vitprep-guest=valid-token; Path=/; HttpOnly; SameSite=Lax; Domain=app.test',
+          },
+        })
+      }
+      return new Response('authorized content')
+    },
+    () => handleRequest(request(), testEnv),
+  )
+
+  assert.equal(response.headers.get('set-cookie'), null)
+  assert.equal(
+    response.headers.get('cache-control'),
+    'public, max-age=0, s-maxage=3600',
+  )
 })
 
 test('authorized private resources disable shared caching', async () => {
@@ -461,7 +565,7 @@ test('416 responses keep range metadata and do not expose upstream error bodies'
     },
     () =>
       handleRequest(
-        request(`/resources/${resourceId}`, {
+        request(`/api/upload/download/${resourceId}`, {
           headers: { Range: 'bytes=200-300' },
         }),
         testEnv,

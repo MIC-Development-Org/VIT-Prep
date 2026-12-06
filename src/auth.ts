@@ -1,8 +1,9 @@
 import { DrizzleAdapter } from '@auth/drizzle-adapter';
 import NextAuth from 'next-auth';
 import Google from 'next-auth/providers/google';
+import { authSessionsTable } from '@/db/auth-adapter-tables';
 import { getDb } from '@/db/client';
-import { accounts, sessions, users, verificationTokens } from '@/db/schema';
+import { accounts, users, verificationTokens } from '@/db/schema';
 
 function isInstitutionalEmail(email: unknown): email is string {
   if (typeof email !== 'string') return false;
@@ -17,12 +18,27 @@ export const { handlers, auth, signIn, signOut } = NextAuth(() => ({
   adapter: DrizzleAdapter(getDb(), {
     usersTable: users,
     accountsTable: accounts,
-    sessionsTable: sessions,
+    sessionsTable: authSessionsTable,
     verificationTokensTable: verificationTokens,
   }),
   secret: process.env.AUTH_SECRET,
   session: { strategy: 'database' },
-  providers: [Google],
+  providers: [
+    Google({
+      profile(profile) {
+        return {
+          id: profile.sub,
+          name:
+            typeof profile.name === 'string' && profile.name.trim()
+              ? profile.name
+              : profile.email,
+          email: profile.email,
+          image: profile.picture,
+          emailVerified: profile.email_verified ? new Date() : null,
+        };
+      },
+    }),
+  ],
   callbacks: {
     async signIn({ account, profile }) {
       return (

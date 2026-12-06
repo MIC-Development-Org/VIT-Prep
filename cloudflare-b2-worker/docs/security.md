@@ -2,70 +2,74 @@
 
 ## Trust boundaries
 
-- B2 is private. The Worker signs upstream requests using `B2_APPLICATION_KEY`;
-  that value is a Wrangler secret and is never returned to the browser.
-- The application authorization service is trusted only over HTTPS and with a
-  server-only `VITPREP_AUTHORIZATION_TOKEN`.
-- The Worker forwards the browser Cookie only to that configured application
-  service. It never uses JWT role claims or client-provided permissions.
-- The application must resolve current roles, ownership, approval, visibility,
-  and object keys from its database for every request. A valid identity token
-  alone is insufficient.
+- B2 remains private. `B2_APPLICATION_KEY` is a Worker secret and is never
+  returned to the browser.
+- The backend is trusted only over HTTPS and with a server-only
+  `VITPREP_AUTHORIZATION_TOKEN`.
+- The Worker forwards the browser Cookie only to the configured backend or
+  application origin. Client authorization headers are not forwarded in the
+  legacy-download fallback.
+- PostgreSQL is the authority for canonical user identity, current account
+  state, upload ownership, approval, visibility, deletion, and object mapping.
+- The Worker has no database driver, database credentials, or query path.
 
 ## Request restrictions
 
-- Only GET and HEAD are accepted.
-- The only public-facing path shape is `/resources/<UUID>`.
-- Query strings, bucket names, and B2 object keys supplied by a client are
-  rejected or ignored; only the database-resolved key is used.
-- The fixed bucket must be configured; `$path` and `$host` bucket routing are
-  not used.
-- Bucket listing and Rclone compatibility are disabled.
-- Only `range` is forwarded and included in the upstream signature.
-- Invalid configuration, authorization-service failure, and malformed
-  authorization responses fail closed with generic, non-cacheable errors.
-- Upstream error bodies and authorization-service details are not exposed.
+- UUID resources use only `/api/upload/download/<resource-uuid>` or the
+  existing `/resources/<resource-uuid>` alias; query strings and other Worker
+  paths are denied.
+- The client cannot supply an object key, bucket, or upstream URL to the UUID
+  delivery path. Only a database-resolved key is signed for B2.
+- Legacy non-UUID download URLs are forwarded to the configured application
+  origin and checked by the authenticated application download route. The
+  Worker does not turn the legacy suffix into a B2 key.
+- Only GET and HEAD are accepted by the Worker; each Range request is a GET
+  and triggers a new backend authorization.
+- Only the `range` request header is forwarded to B2.
+- Invalid configuration, backend failures, malformed authorization responses,
+  and upstream failures fail closed with generic errors.
+- B2 and authorization-service error bodies are not exposed.
 
-## Resource policy
+## Identity and policy
 
-The Worker grants shared-cache eligibility only when the trusted application
-response says both `status: "APPROVED"` and `visibility: "PUBLIC"`. Private
-resources use `private, no-store` and a zero-second upstream cache TTL.
-Pending, changes-requested, rejected, and deleted resources are never
-classified as public-cacheable.
-Redacted resources are denied regardless of the response's authorization
-flag.
+The backend validates Auth.js database sessions against the canonical
+`users` row. Guests use an encrypted Auth.js JWT in an HttpOnly, SameSite=Lax
+cookie. For a first-time guest, the Worker relays only this validated,
+Secure, host-only cookie from the HTTPS backend and marks that response
+private/no-store. An authenticated identity takes precedence; a guest token
+does not carry ownership or permissions into a signed-in account.
 
-The application denies private access to guests and non-owners, and denies all
-non-approved/deleted resources. Current moderator/admin roles do not bypass
-private ownership. The Worker independently validates approval and
-cache-classification metadata and never shared-caches private responses.
+Unsigned `x-user-id` and role headers are ignored. JWT role, scope, ownership,
+approval, and permission claims are not authoritative. Current upload data
+comes from `upload_records`.
+
+- Approved/public resources may be read by guests and valid users.
+- Approved/private resources may be read only by their enabled uploader.
+- Pending, changes-requested, rejected, deleted, missing, and invalid
+  resources are denied.
+- Moderator/admin roles do not bypass private ownership.
+
+## Cache lifecycle
+
+Only approved/public resources receive shared-cache headers. Private responses
+are `private, no-store`; private B2 fetches request a zero-second cache TTL.
+Authorization responses are no-store. Cloudflare cache rules must not bypass
+the Worker for cached hits.
+
+Revoke access in the database before purging the corresponding URL after an
+approval, visibility, or deletion change. No cache-purge endpoint is
+implemented. Do not configure bucket-wide public caching for restricted
+objects.
 
 ## Secrets and local files
 
-- Do not add secret values to `wrangler.toml`, source, docs, or tests.
-- Store `B2_APPLICATION_KEY` and `VITPREP_AUTHORIZATION_TOKEN` as Wrangler
-  secrets only when manually configuring a development or production Worker.
-- `.dev.vars`, `.env`, `.env.*`, `.wrangler/`, `node_modules/`, and test/build
-  artifacts are ignored.
-- The tests pass explicit synthetic values to the Worker. They do not read
-  process environment variables or local secret files.
-- Never run `wrangler deploy`, `wrangler secret list`, or Cloudflare account
-  commands as part of local verification.
-
-## Caching and revocation
-
-Every request, including each PDF Range request, performs a fresh application
-authorization before any B2 fetch. Cloudflare cache rules must not bypass the
-Worker for a cache hit. Private responses are marked `no-store`.
-
-On a visibility, approval, or redaction change, the application must first
-update the database, then purge the resource's stable Worker URL through the
-Cloudflare cache purge API. Use a server-only token in the application and
-never expose that token to this Worker or the browser. The URL and purge
-integration remain deployment-specific and are not configured here.
-
-Do not enable bucket-wide public Cache-Control or public CDN routes for
-restricted resources until the complete application authorization and cache
-invalidation path has been tested. B2 bucket settings and production caches
-were not changed by this task.
+- Never place secret values in source, Wrangler variables, tests, or docs.
+- Configure `B2_APPLICATION_KEY` and `VITPREP_AUTHORIZATION_TOKEN` as Wrangler
+  secrets only when an environment is deliberately configured.
+- The tests use synthetic values and do not read environment files or access
+  external services.
+- `workers_dev` is disabled; the intended route is the existing
+  application-domain `/api/upload/download/*` path plus the compatible
+  `/resources/*` path. Neither route has been configured or deployed.
+- Do not run Wrangler account commands, Cloudflare cache purges, or deploy as
+  part of local verification.
