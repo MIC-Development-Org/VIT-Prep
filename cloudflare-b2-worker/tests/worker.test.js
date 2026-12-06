@@ -18,9 +18,13 @@ const testEnv = {
 
 const approvedPublic = {
   authorized: true,
+  resourceId,
   objectKey: 'uploads/user-1/12345678-1234-4234-8234-123456789abc-notes.pdf',
+  contentType: 'application/pdf',
+  contentLength: 100,
   status: 'APPROVED',
   visibility: 'PUBLIC',
+  cacheClassification: 'PUBLIC',
 }
 
 function responseForAuthorization(body, status = 200) {
@@ -212,7 +216,7 @@ test('forwards and signs Range, preserving a valid 206 response', async () => {
 test('retries Range responses without Content-Range and preserves the successful retry', async () => {
   let b2Calls = 0
   const response = await withMockedFetch(
-    async (input, init) => {
+    async (input) => {
       if (String(input) === authorizationUrl)
         return responseForAuthorization(approvedPublic)
       b2Calls += 1
@@ -292,18 +296,6 @@ test('only approved public resources receive the shared-cache policy', async () 
       visibility: 'PUBLIC',
       expected: 'public, max-age=0, s-maxage=3600',
     },
-    {
-      status: 'APPROVED',
-      visibility: 'PRIVATE',
-      expected: 'private, no-store',
-    },
-    { status: 'PENDING', visibility: 'PUBLIC', expected: 'private, no-store' },
-    {
-      status: 'CHANGES_REQUESTED',
-      visibility: 'PUBLIC',
-      expected: 'private, no-store',
-    },
-    { status: 'REJECTED', visibility: 'PUBLIC', expected: 'private, no-store' },
   ]
 
   for (const testCase of cases) {
@@ -330,6 +322,7 @@ test('authorized private resources disable shared caching', async () => {
         return responseForAuthorization({
           ...approvedPublic,
           visibility: 'PRIVATE',
+          cacheClassification: 'PRIVATE',
         })
       }
       b2Options = init
@@ -359,6 +352,7 @@ test('unauthorized private, pending, and rejected resources never reach B2', asy
             authorized: false,
             status,
             visibility: 'PRIVATE',
+            cacheClassification: 'PRIVATE',
           })
         }
         b2Calls += 1
@@ -370,6 +364,69 @@ test('unauthorized private, pending, and rejected resources never reach B2', asy
     assert.equal(response.status, 404, status)
     assert.equal(b2Calls, 0, status)
   }
+})
+
+test('pending and rejected states are denied even if backend marks them authorized', async () => {
+  for (const status of ['PENDING', 'CHANGES_REQUESTED', 'REJECTED']) {
+    let b2Calls = 0
+    const response = await withMockedFetch(
+      async (input) => {
+        if (String(input) === authorizationUrl) {
+          return responseForAuthorization({
+            ...approvedPublic,
+            status,
+          })
+        }
+        b2Calls += 1
+        return new Response('unexpected')
+      },
+      () => handleRequest(request(), testEnv),
+    )
+
+    assert.equal(response.status, 404, status)
+    assert.equal(b2Calls, 0, status)
+  }
+})
+
+test('malformed or mismatched authorization metadata never reaches B2', async () => {
+  for (const invalid of [
+    { ...approvedPublic, resourceId: '00000000-0000-4000-8000-000000000000' },
+    { ...approvedPublic, contentType: 'text/html\r\nX-Leak: true' },
+    { ...approvedPublic, cacheClassification: 'PRIVATE' },
+    { ...approvedPublic, contentLength: -10 },
+  ]) {
+    let b2Calls = 0
+    const response = await withMockedFetch(
+      async (input) => {
+        if (String(input) === authorizationUrl) {
+          return responseForAuthorization(invalid)
+        }
+        b2Calls += 1
+        return new Response('unexpected')
+      },
+      () => handleRequest(request(), testEnv),
+    )
+
+    assert.equal(response.status, 404)
+    assert.equal(b2Calls, 0)
+  }
+})
+
+test('authorization timeout denies the request before B2', async () => {
+  let b2Calls = 0
+  const response = await withMockedFetch(
+    async (input) => {
+      if (String(input) === authorizationUrl) {
+        throw new Error('timeout')
+      }
+      b2Calls += 1
+      return new Response('unexpected')
+    },
+    () => handleRequest(request(), testEnv),
+  )
+
+  assert.equal(response.status, 503)
+  assert.equal(b2Calls, 0)
 })
 
 test('redacted resources are denied even if the application response is inconsistent', async () => {

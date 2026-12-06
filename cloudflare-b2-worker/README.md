@@ -82,11 +82,13 @@ query current database permissions and resource state, and return a trusted
 object mapping. The required contract and remaining application work are
 documented in [architecture.md](./docs/architecture.md).
 
-The current integration branch does not yet contain that application endpoint,
-and no production Worker hostname or VIT-Prep authorization URL was supplied.
-Consequently, this Worker is fail-closed and is not ready to serve files until
-the application-side authorization contract is implemented and configured.
-Existing VIT-Prep file URLs are unchanged.
+The application-side endpoint exists at
+`POST /api/internal/worker/authorize`. It is documented in the repository's
+[`docs/worker-authorization.md`](../docs/worker-authorization.md). The endpoint requires the same service secret
+as `VITPREP_AUTHORIZATION_TOKEN`, plus the forwarded browser session for
+private resources. No production Worker hostname or authorization URL was
+supplied; until those settings and the database migration are configured, this
+Worker remains fail-closed. Existing VIT-Prep file URLs are unchanged.
 
 ## Caching and invalidation
 

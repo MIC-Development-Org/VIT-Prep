@@ -31,14 +31,15 @@
 The Worker grants shared-cache eligibility only when the trusted application
 response says both `status: "APPROVED"` and `visibility: "PUBLIC"`. Private
 resources use `private, no-store` and a zero-second upstream cache TTL.
-Pending and rejected resources are never classified as public-cacheable.
+Pending, changes-requested, rejected, and deleted resources are never
+classified as public-cacheable.
 Redacted resources are denied regardless of the response's authorization
 flag.
 
-The application remains responsible for ensuring guests cannot receive an
-`authorized: true` response for private, pending, rejected, or redacted
-resources. Moderator/owner access, if permitted by current application policy,
-must be represented as authorized private access and must not be shared-cached.
+The application denies private access to guests and non-owners, and denies all
+non-approved/deleted resources. Current moderator/admin roles do not bypass
+private ownership. The Worker independently validates approval and
+cache-classification metadata and never shared-caches private responses.
 
 ## Secrets and local files
 

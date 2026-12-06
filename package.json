@@ -6,10 +6,17 @@
     "dev": "next dev --webpack",
     "build": "next build --webpack",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "drizzle-kit migrate",
+    "test:authorization": "tsx --test tests/worker-authorization.test.ts tests/worker-authorization.integration.test.ts"
   },
   "dependencies": {
-    "next": "16.4.0",
+    "@auth/drizzle-adapter": "^1.11.1",
+    "drizzle-orm": "^0.45.4",
+    "next": "16.5.0",
+    "next-auth": "^5.0.0-beta.32",
+    "postgres": "^3.4.8",
     "react": "19.3.0",
     "react-dom": "19.3.0"
   },
@@ -19,9 +26,11 @@
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "drizzle-kit": "^0.31.11",
     "eslint": "^9",
-    "eslint-config-next": "16.4.0",
+    "eslint-config-next": "16.5.0",
     "tailwindcss": "^4",
+    "tsx": "^4.20.6",
     "typescript": "^5"
   }
 }

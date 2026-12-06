@@ -13,13 +13,6 @@ const UNSIGNABLE_HEADERS = [
 ]
 const RESOURCE_ID_PATTERN =
   /^\/resources\/([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})$/i
-const RESOURCE_STATUSES = new Set([
-  'APPROVED',
-  'PENDING',
-  'CHANGES_REQUESTED',
-  'REJECTED',
-  'REDACTED',
-])
 const RESOURCE_VISIBILITIES = new Set(['PUBLIC', 'PRIVATE'])
 const RANGE_RETRY_ATTEMPTS = 3
 const PUBLIC_CACHE_CONTROL = 'public, max-age=0, s-maxage=3600'
@@ -137,6 +130,7 @@ async function authorizeResource(request, env, resourceId) {
         method: request.method,
       }),
       redirect: 'error',
+      signal: AbortSignal.timeout(5000),
     })
   } catch {
     return {
@@ -179,16 +173,27 @@ async function authorizeResource(request, env, resourceId) {
     !authorization ||
     typeof authorization !== 'object' ||
     authorization.authorized !== true ||
+    typeof authorization.resourceId !== 'string' ||
+    authorization.resourceId.toLowerCase() !== resourceId.toLowerCase() ||
     !isValidObjectKey(authorization.objectKey) ||
-    !RESOURCE_STATUSES.has(authorization.status) ||
+    authorization.status !== 'APPROVED' ||
     !RESOURCE_VISIBILITIES.has(authorization.visibility) ||
-    authorization.status === 'REDACTED'
+    typeof authorization.contentType !== 'string' ||
+    !/^[a-z0-9!#$&^_.+-]+\/[a-z0-9!#$&^_.+-]+$/i.test(
+      authorization.contentType,
+    ) ||
+    !Number.isSafeInteger(authorization.contentLength) ||
+    authorization.contentLength < 1 ||
+    authorization.cacheClassification !==
+      (authorization.visibility === 'PUBLIC' ? 'PUBLIC' : 'PRIVATE')
   ) {
     return { error: errorResponse(404, 'File not found.') }
   }
 
   return {
     objectKey: authorization.objectKey,
+    contentType: authorization.contentType,
+    contentLength: authorization.contentLength,
     isPublicApproved:
       authorization.status === 'APPROVED' &&
       authorization.visibility === 'PUBLIC',
@@ -208,7 +213,13 @@ function createB2Url(requestUrl, env, objectKey) {
   return url
 }
 
-function addCachePolicy(response, isPublicApproved, requestMethod) {
+function addCachePolicy(
+  response,
+  isPublicApproved,
+  requestMethod,
+  fileMetadata,
+  isRangeRequest,
+) {
   const headers = new Headers(response.headers)
   const cacheControl = isPublicApproved
     ? PUBLIC_CACHE_CONTROL
@@ -217,6 +228,10 @@ function addCachePolicy(response, isPublicApproved, requestMethod) {
   headers.set('CDN-Cache-Control', cacheControl)
   headers.set('Cloudflare-CDN-Cache-Control', cacheControl)
   headers.set('X-Content-Type-Options', 'nosniff')
+  headers.set('Content-Type', fileMetadata.contentType)
+  if (!isRangeRequest && !headers.has('Content-Length')) {
+    headers.set('Content-Length', String(fileMetadata.contentLength))
+  }
 
   const bodylessStatus = [204, 205, 304].includes(response.status)
   return new Response(
@@ -229,7 +244,13 @@ function addCachePolicy(response, isPublicApproved, requestMethod) {
   )
 }
 
-function sanitizeB2Response(response, isPublicApproved, requestMethod) {
+function sanitizeB2Response(
+  response,
+  isPublicApproved,
+  requestMethod,
+  fileMetadata,
+  isRangeRequest,
+) {
   if (response.status === 416) {
     const headers = new Headers()
     const contentRange = response.headers.get('content-range')
@@ -240,6 +261,8 @@ function sanitizeB2Response(response, isPublicApproved, requestMethod) {
       new Response(null, { status: 416, headers }),
       false,
       requestMethod,
+      fileMetadata,
+      isRangeRequest,
     )
   }
 
@@ -252,7 +275,13 @@ function sanitizeB2Response(response, isPublicApproved, requestMethod) {
     )
   }
 
-  return addCachePolicy(response, isPublicApproved, requestMethod)
+  return addCachePolicy(
+    response,
+    isPublicApproved,
+    requestMethod,
+    fileMetadata,
+    isRangeRequest,
+  )
 }
 
 function privateFetchOptions(isPublicApproved) {
@@ -369,6 +398,8 @@ export async function handleRequest(request, env) {
     response,
     authorization.isPublicApproved,
     request.method,
+    authorization,
+    Boolean(request.headers.get('range')),
   )
 }
 
