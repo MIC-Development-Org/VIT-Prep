@@ -2,7 +2,12 @@
 
 import React from 'react';
 import { UserRole } from '@/types';
-import { AcademicCapIcon, UploadCloudIcon, ShieldCheckIcon, SearchIcon } from './icons';
+import {
+  UploadCloudIcon,
+  ShieldCheckIcon,
+  SearchIcon,
+} from './icons';
+import { MicHexLogo } from './MicHexLogo';
 
 interface NavbarProps {
   currentRole: UserRole;
@@ -13,6 +18,8 @@ interface NavbarProps {
   pendingReviewCount: number;
   myUploadsCount: number;
   onOpenSearch: () => void;
+  theme: 'dark' | 'light';
+  onToggleTheme: () => void;
 }
 
 export function Navbar({
@@ -24,46 +31,77 @@ export function Navbar({
   pendingReviewCount,
   myUploadsCount,
   onOpenSearch,
+  theme,
+  onToggleTheme,
 }: NavbarProps) {
-  const roles: { role: UserRole; label: string; badge: string; color: string }[] = [
-    { role: 'student', label: 'Student', badge: 'Browse & Prep', color: 'bg-blue-600 text-white' },
-    { role: 'contributor', label: 'Contributor', badge: 'Uploads', color: 'bg-emerald-600 text-white' },
-    { role: 'moderator', label: 'Moderator', badge: 'Verify Queue', color: 'bg-purple-600 text-white' },
-    { role: 'admin', label: 'Admin', badge: 'Manage Catalog', color: 'bg-slate-800 text-white' },
+  const roles: { role: UserRole; label: string }[] = [
+    { role: 'student', label: 'Student' },
+    { role: 'contributor', label: 'Contributor' },
+    { role: 'moderator', label: 'Moderator' },
+    { role: 'admin', label: 'Admin' },
   ];
 
+  const handleRoleChange = (role: UserRole) => {
+    onRoleChange(role);
+    if (role === 'moderator') onTabChange('moderator');
+    else if (role === 'admin') onTabChange('admin');
+    else if (role === 'contributor') onTabChange('my-uploads');
+    else onTabChange('browse');
+  };
+
+  const navClass = (tab: string) =>
+    `relative inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-extrabold transition-all duration-150 cursor-pointer ${
+      activeTab === tab
+        ? 'bg-[var(--accent-primary)] text-[var(--accent-primary-text)]'
+        : 'text-[var(--text-sub)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-main)]'
+    }`;
+
+  const showReview = currentRole === 'moderator' || currentRole === 'admin';
+
   return (
-    <header className="sticky top-0 z-40 w-full border-b border-slate-200 bg-white/95 backdrop-blur-md shadow-xs">
-      {/* Top Banner: Team & Role Switcher Toolbar */}
-      <div className="border-b border-slate-100 bg-slate-900 px-4 py-1.5 text-xs text-slate-300">
-        <div className="mx-auto flex max-w-7xl items-center justify-between">
-          <div className="flex items-center gap-2">
-            <span className="inline-flex items-center rounded-full bg-blue-500/20 px-2 py-0.5 font-semibold text-blue-300 ring-1 ring-blue-500/40">
-              MIC AY 2026-27
+    <header className="sticky top-0 z-40 w-full border-b-2 border-[var(--border-main)] bg-[var(--bg-surface)]/95 backdrop-blur-xl transition-colors duration-200">
+      {/* 4-Color MIC Signature Top Bar */}
+      <div className="grid grid-cols-4 h-1.5 w-full">
+        <div className="bg-[#F97316]" />
+        <div className="bg-[#FACC15]" />
+        <div className="bg-[#3B82F6]" />
+        <div className="bg-[#22C55E]" />
+      </div>
+
+      {/* Telemetry & Role Switcher Strip */}
+      <div className="bg-[var(--bg-strip)] text-amber-100 border-b border-[var(--border-strip)]">
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-1.5 sm:px-6">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <span className="inline-flex items-center gap-1.5 rounded bg-[#22C55E]/20 border border-[#22C55E]/40 px-2 py-0.5 font-mono text-[10px] font-bold tracking-wider text-[#4ADE80]">
+              <span className="h-1.5 w-1.5 rounded-full bg-[#4ADE80] animate-pulse" />
+              SYS://MIC-VAULT
             </span>
-            <span className="hidden sm:inline text-slate-400">Team 3 Centralized Study Resource Hub</span>
+            <span className="hidden truncate font-mono text-[11px] text-slate-300 sm:inline">
+              VIT CHENNAI / VELLORE • AY 2026–27 EXAM ARCHIVE
+            </span>
           </div>
 
-          {/* Persona Switcher Toolbar */}
-          <div className="flex items-center gap-1.5">
-            <span className="text-slate-400 font-medium mr-1 hidden sm:inline">Active Role:</span>
-            <div className="inline-flex rounded-lg bg-slate-800 p-0.5 border border-slate-700">
+          {/* Role Switcher */}
+          <div className="flex shrink-0 items-center gap-2">
+            <span className="hidden font-mono text-[10px] font-bold tracking-widest text-slate-300 md:inline">
+              MODE:
+            </span>
+            <div
+              className="flex items-center gap-0.5 rounded-md border border-white/20 bg-black/30 p-0.5"
+              role="group"
+              aria-label="Switch user role"
+            >
               {roles.map((r) => (
                 <button
                   key={r.role}
-                  onClick={() => {
-                    onRoleChange(r.role);
-                    if (r.role === 'moderator') onTabChange('moderator');
-                    else if (r.role === 'admin') onTabChange('admin');
-                    else if (r.role === 'contributor') onTabChange('my-uploads');
-                    else onTabChange('browse');
-                  }}
-                  className={`px-2.5 py-1 rounded-md text-xs font-medium transition-all ${
+                  type="button"
+                  onClick={() => handleRoleChange(r.role)}
+                  className={`rounded px-2.5 py-0.5 font-mono text-[10px] font-bold transition-colors cursor-pointer sm:text-[11px] ${
                     currentRole === r.role
-                      ? `${r.color} shadow-xs font-semibold`
-                      : 'text-slate-400 hover:text-slate-200'
+                      ? 'bg-[#F97316] text-[#141417]'
+                      : 'text-slate-300 hover:text-white'
                   }`}
-                  title={`Switch to ${r.label} View`}
+                  aria-pressed={currentRole === r.role}
                 >
                   {r.label}
                 </button>
@@ -73,118 +111,165 @@ export function Navbar({
         </div>
       </div>
 
-      {/* Main Nav */}
-      <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3 sm:px-6">
-        <div className="flex items-center gap-6">
-          {/* Logo */}
-          <div
-            onClick={() => onTabChange('browse')}
-            className="flex items-center gap-2.5 cursor-pointer group"
-          >
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-tr from-blue-600 to-indigo-600 text-white shadow-md group-hover:scale-105 transition-transform">
-              <AcademicCapIcon className="w-6 h-6" />
-            </div>
-            <div>
-              <div className="flex items-center gap-1.5">
-                <span className="text-xl font-bold tracking-tight text-slate-900">VITPrep</span>
-                <span className="rounded bg-blue-100 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-blue-700">
-                  v0.1
-                </span>
-              </div>
-              <p className="text-[11px] text-slate-500 font-medium">Curated & Verified Course Hub</p>
-            </div>
+      {/* Main Navigation */}
+      <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
+        {/* Brand Logo */}
+        <button
+          type="button"
+          onClick={() => onTabChange('browse')}
+          className="group flex shrink-0 items-center gap-3 text-left cursor-pointer"
+          aria-label="Go to Course Catalog"
+        >
+          <div className="flex h-10 w-10 items-center justify-center rounded-xl border-2 border-[var(--border-main)] bg-[var(--bg-elevated)] shadow-[2px_2px_0_var(--shadow-color)] transition-all duration-150 group-hover:-translate-y-0.5">
+            <MicHexLogo className="h-7 w-7" />
           </div>
 
-          {/* Nav Links */}
-          <nav className="hidden md:flex items-center gap-1">
-            <button
-              onClick={() => onTabChange('browse')}
-              className={`px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
-                activeTab === 'browse'
-                  ? 'bg-blue-50 text-blue-700'
-                  : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
-              }`}
-            >
-              Course Catalog
-            </button>
+          <div>
+            <div className="flex items-center gap-2">
+              <span
+                style={{ fontFamily: 'var(--font-pixelify), monospace' }}
+                className="text-xl font-bold tracking-tight text-[var(--text-main)]"
+              >
+                VIT-Prep
+              </span>
+            </div>
+            <p className="font-mono text-[10px] font-bold uppercase tracking-wider text-[var(--text-sub)]">
+              MIC Student Exam Desk
+            </p>
+          </div>
+        </button>
 
+        {/* Desktop Navigation */}
+        <nav className="hidden items-center gap-1.5 lg:flex" aria-label="Main navigation">
+          <button
+            type="button"
+            onClick={() => onTabChange('browse')}
+            className={navClass('browse')}
+          >
+            Course Folders
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onTabChange('my-uploads')}
+            className={navClass('my-uploads')}
+          >
+            My Uploads
+            {myUploadsCount > 0 && (
+              <span className="rounded border border-current/40 px-1.5 py-0.2 font-mono text-[10px] font-bold">
+                {myUploadsCount}
+              </span>
+            )}
+          </button>
+
+          {showReview && (
             <button
-              onClick={() => onTabChange('my-uploads')}
-              className={`px-3 py-2 rounded-lg text-sm font-medium transition-colors relative ${
-                activeTab === 'my-uploads'
-                  ? 'bg-blue-50 text-blue-700'
-                  : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
-              }`}
+              type="button"
+              onClick={() => onTabChange('moderator')}
+              className={navClass('moderator')}
             >
-              My Uploads
-              {myUploadsCount > 0 && (
-                <span className="ml-1.5 rounded-full bg-slate-200 px-2 py-0.5 text-xs font-semibold text-slate-700">
-                  {myUploadsCount}
+              <ShieldCheckIcon className="h-4 w-4" />
+              Review Queue
+              {pendingReviewCount > 0 && (
+                <span className="rounded bg-[#F97316] px-1.5 py-0.2 font-mono text-[10px] font-bold text-[#141417]">
+                  {pendingReviewCount}
                 </span>
               )}
             </button>
+          )}
 
-            {(currentRole === 'moderator' || currentRole === 'admin') && (
-              <button
-                onClick={() => onTabChange('moderator')}
-                className={`px-3 py-2 rounded-lg text-sm font-medium transition-colors relative ${
-                  activeTab === 'moderator'
-                    ? 'bg-purple-50 text-purple-700 font-semibold'
-                    : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
-                }`}
-              >
-                <span className="inline-flex items-center gap-1.5">
-                  <ShieldCheckIcon className="w-4 h-4 text-purple-600" />
-                  Moderator Queue
-                </span>
-                {pendingReviewCount > 0 && (
-                  <span className="ml-1.5 rounded-full bg-amber-500 text-white px-2 py-0.5 text-xs font-bold animate-pulse">
-                    {pendingReviewCount}
-                  </span>
-                )}
-              </button>
-            )}
+          {currentRole === 'admin' && (
+            <button
+              type="button"
+              onClick={() => onTabChange('admin')}
+              className={navClass('admin')}
+            >
+              Admin Catalog
+            </button>
+          )}
+        </nav>
 
-            {currentRole === 'admin' && (
-              <button
-                onClick={() => onTabChange('admin')}
-                className={`px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
-                  activeTab === 'admin'
-                    ? 'bg-slate-900 text-white'
-                    : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
-                }`}
-              >
-                Admin Catalog
-              </button>
-            )}
-          </nav>
-        </div>
-
-        {/* Right Action Bar */}
-        <div className="flex items-center gap-3">
-          {/* Quick Search */}
+        {/* Actions: Theme Toggle, Ctrl+K Search, Upload */}
+        <div className="flex shrink-0 items-center gap-2">
+          {/* Theme Toggle Switch */}
           <button
-            onClick={onOpenSearch}
-            className="flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-500 hover:border-slate-300 hover:bg-slate-100 transition-all sm:w-56"
+            type="button"
+            onClick={onToggleTheme}
+            title={
+              theme === 'dark'
+                ? 'Switch to Ice & Navy Light Theme'
+                : 'Switch to Carbon Dark Theme'
+            }
+            aria-label="Toggle color theme"
+            className="mic-btn-tactile inline-flex h-9 items-center gap-1.5 rounded-lg bg-[var(--bg-elevated)] px-3 font-mono text-xs font-extrabold text-[var(--text-main)] cursor-pointer"
           >
-            <SearchIcon className="w-4 h-4 text-slate-400" />
-            <span className="hidden sm:inline">Search subject or code...</span>
-            <span className="sm:hidden">Search</span>
-            <kbd className="ml-auto hidden rounded bg-white px-1.5 py-0.5 text-[10px] font-semibold text-slate-400 border border-slate-200 sm:inline">
-              Ctrl+K
+            <span>{theme === 'dark' ? '☀️' : '🌙'}</span>
+            <span className="hidden md:inline">
+              {theme === 'dark' ? 'Ice Light' : 'Carbon Dark'}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={onOpenSearch}
+            className="flex h-9 items-center gap-2 rounded-lg border-2 border-[var(--border-main)] bg-[var(--bg-elevated)] px-3 text-xs font-bold text-[var(--text-sub)] transition-colors hover:text-[var(--text-main)] sm:w-44 cursor-pointer"
+            aria-label="Open quick search"
+          >
+            <SearchIcon className="h-3.5 w-3.5 shrink-0 text-[var(--accent-primary)]" />
+            <span className="hidden sm:inline">Quick jump...</span>
+            <kbd className="ml-auto hidden rounded border border-[var(--border-main)] bg-[var(--bg-surface)] px-1.5 py-0.5 font-mono text-[10px] font-bold text-[var(--text-main)] sm:inline">
+              Ctrl K
             </kbd>
           </button>
 
-          {/* Upload CTA */}
           <button
+            type="button"
             onClick={onOpenUpload}
-            className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-3.5 py-2 text-sm font-semibold text-white shadow-sm hover:bg-blue-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 transition-all active:scale-95"
+            className="mic-btn-tactile inline-flex h-9 items-center gap-2 rounded-lg bg-[#22C55E] px-3.5 text-xs font-extrabold text-[#09090B] hover:bg-[#4ADE80] cursor-pointer"
           >
-            <UploadCloudIcon className="w-4 h-4" />
-            <span className="hidden sm:inline">Upload Resource</span>
-            <span className="sm:hidden">Upload</span>
+            <UploadCloudIcon className="h-4 w-4" />
+            <span className="hidden sm:inline">Upload PYQ</span>
           </button>
         </div>
+
+        {/* Mobile Navigation */}
+        <nav
+          className="flex w-full items-center gap-1.5 overflow-x-auto border-t border-[var(--border-main)]/30 pt-2.5 lg:hidden"
+          aria-label="Mobile navigation"
+        >
+          <button
+            type="button"
+            onClick={() => onTabChange('browse')}
+            className={`${navClass('browse')} shrink-0`}
+          >
+            Folders
+          </button>
+          <button
+            type="button"
+            onClick={() => onTabChange('my-uploads')}
+            className={`${navClass('my-uploads')} shrink-0`}
+          >
+            My Uploads ({myUploadsCount})
+          </button>
+          {showReview && (
+            <button
+              type="button"
+              onClick={() => onTabChange('moderator')}
+              className={`${navClass('moderator')} shrink-0`}
+            >
+              Review ({pendingReviewCount})
+            </button>
+          )}
+          {currentRole === 'admin' && (
+            <button
+              type="button"
+              onClick={() => onTabChange('admin')}
+              className={`${navClass('admin')} shrink-0`}
+            >
+              Admin
+            </button>
+          )}
+        </nav>
       </div>
     </header>
   );
