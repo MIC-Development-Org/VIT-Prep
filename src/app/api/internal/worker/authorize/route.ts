@@ -1,6 +1,4 @@
-import { and, eq } from 'drizzle-orm';
-import { getDb } from '@/db/client';
-import { resourceFiles, resourceReviewAssignments } from '@/db/schema';
+import { getCollections } from '@/db/client';
 import { resolveRequesterIdentity } from '@/lib/requester-identity';
 import { createWorkerAuthorizationHandler } from '@/lib/worker-resource-authorization';
 import {
@@ -28,21 +26,8 @@ export async function POST(request: Request) {
       return { kind: 'guest', id: guest.id };
     },
     getResourceById: async (id) => {
-      const [resource] = await getDb()
-        .select({
-          id: resourceFiles.id,
-          uploaderId: resourceFiles.uploaderId,
-          objectKey: resourceFiles.objectKey,
-          contentType: resourceFiles.contentType,
-          contentLength: resourceFiles.contentLength,
-          status: resourceFiles.status,
-          visibility: resourceFiles.visibility,
-          deletedAt: resourceFiles.deletedAt,
-          currentVersion: resourceFiles.currentVersion,
-        })
-        .from(resourceFiles)
-        .where(eq(resourceFiles.id, id))
-        .limit(1);
+      const { resourceFiles } = await getCollections();
+      const resource = await resourceFiles.findOne({ id });
 
       if (
         !resource ||
@@ -66,33 +51,23 @@ export async function POST(request: Request) {
         objectKey: resource.objectKey,
         contentType: resource.contentType,
         contentLength: resource.contentLength,
-        status: resource.status as
-          | 'DFT'
-          | 'PND'
-          | 'APR'
-          | 'REJ'
-          | 'CHG'
-          | 'WDR'
-          | 'ARC'
-          | 'DEL',
-        visibility: resource.visibility as 'UNP' | 'PUB',
-        deletedAt: resource.deletedAt,
+        status: resource.status,
+        visibility: resource.visibility,
+        deletedAt: resource.deletedAt ?? null,
         currentVersion: resource.currentVersion,
       };
     },
     hasActiveReviewer: async (resourceId, userId, resourceVersion) => {
-      const [assignment] = await getDb()
-        .select({ id: resourceReviewAssignments.id })
-        .from(resourceReviewAssignments)
-        .where(
-          and(
-            eq(resourceReviewAssignments.resourceId, resourceId),
-            eq(resourceReviewAssignments.reviewerId, userId),
-            eq(resourceReviewAssignments.resourceVersion, resourceVersion),
-            eq(resourceReviewAssignments.assignmentStatus, 'ACTIVE'),
-          ),
-        )
-        .limit(1);
+      const { resourceReviewAssignments } = await getCollections();
+      const assignment = await resourceReviewAssignments.findOne(
+        {
+          resourceId,
+          reviewerId: userId,
+          resourceVersion,
+          assignmentStatus: 'ACTIVE',
+        },
+        { projection: { id: 1 } },
+      );
       return Boolean(assignment);
     },
   });

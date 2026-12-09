@@ -11,12 +11,12 @@ workers_dev = false
 # ]
 
 [vars]
-B2_APPLICATION_KEY_ID = "<your B2 application key ID>"
-B2_ENDPOINT = "<your S3 endpoint, for example s3.us-west-001.backblazeb2.com>"
-BUCKET_NAME = "<your fixed private B2 bucket name>"
+B2_APPLICATION_KEY_ID = "0036bfb3f7361ef0000000001"
+B2_ENDPOINT = "s3.eu-central-003.backblazeb2.com"
+BUCKET_NAME = "mic-vitprep-storage-bucket"
 ALLOW_LIST_BUCKET = "false"
 RCLONE_DOWNLOAD = "false"
-VITPREP_AUTHORIZATION_URL = "https://replace-with-app-domain.invalid/api/internal/worker/authorize"
+VITPREP_AUTHORIZATION_URL = "https://localhost:3000/api/internal/worker/authorize"
 ALLOWED_HEADERS = ["range"]
 
 # Set B2_APPLICATION_KEY and VITPREP_AUTHORIZATION_TOKEN with Wrangler secrets.

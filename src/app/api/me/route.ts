@@ -1,8 +1,11 @@
-import { eq } from 'drizzle-orm';
 import { connection, NextResponse } from 'next/server';
-import { getDb } from '@/db/client';
-import { users } from '@/db/schema';
+import {
+  getCanonicalUserId,
+  getCollections,
+  userIdFilter,
+} from '@/db/client';
 import { resolveRequesterIdentity } from '@/lib/requester-identity';
+import { getEffectiveRoles } from '@/lib/role-assignment';
 
 export async function GET(request: Request) {
   await connection();
@@ -14,11 +17,10 @@ export async function GET(request: Request) {
   try {
     const identity = await resolveRequesterIdentity(request);
     if (identity.kind === 'user') {
-      const [user] = await getDb()
-        .select({ id: users.id, name: users.name })
-        .from(users)
-        .where(eq(users.id, identity.id))
-        .limit(1);
+      const { users } = await getCollections();
+      const user = await users.findOne(userIdFilter(identity.id), {
+        projection: { _id: 1, id: 1, name: 1 },
+      });
       if (!user) {
         return NextResponse.json(
           { error: 'Authenticated user is unavailable.' },
@@ -28,9 +30,10 @@ export async function GET(request: Request) {
       return NextResponse.json(
         {
           authenticated: true,
-          id: user.id,
+          id: getCanonicalUserId(user),
           name: user.name,
           role: identity.role,
+          roles: getEffectiveRoles(identity.role),
         },
         { headers },
       );

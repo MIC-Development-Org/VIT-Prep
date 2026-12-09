@@ -1,15 +1,11 @@
-import { and, eq, sql } from 'drizzle-orm';
-import type { ExtractTablesWithRelations } from 'drizzle-orm';
-import type { PostgresJsTransaction } from 'drizzle-orm/postgres-js';
+import { randomUUID } from 'node:crypto';
 import { NextResponse } from 'next/server';
-import { getDb } from '@/db/client';
-import * as schema from '@/db/schema';
 import {
-  resourceFiles,
-  resourceReviewAssignments,
-  resourceReviewEvents,
-  users,
-} from '@/db/schema';
+  escapeRegex,
+  getCanonicalUserId,
+  getCollections,
+  userIdFilter,
+} from '@/db/client';
 import { resolveRequesterIdentity } from '@/lib/requester-identity';
 import { canPerformResourceOperation } from '@/lib/resource-access';
 import type { RequesterIdentity } from '@/lib/resource-access';
@@ -18,10 +14,6 @@ import { isResourceId } from '@/lib/resource-url';
 type RouteContext = {
   params: Promise<{ resourceId: string }>;
 };
-type ReviewTransaction = PostgresJsTransaction<
-  typeof schema,
-  ExtractTablesWithRelations<typeof schema>
->;
 
 function response(body: unknown, status = 200) {
   return NextResponse.json(body, {
@@ -44,33 +36,31 @@ function isModerator(role: string) {
   return role === 'moderator' || role === 'admin';
 }
 
-async function findUserByEmail(
-  transaction: ReviewTransaction,
-  email: string,
-) {
-  const [user] = await transaction
-    .select({
-      id: users.id,
-      role: users.role,
-      disabled: users.disabled,
-    })
-    .from(users)
-    .where(sql`lower(${users.email}) = ${email}`)
-    .limit(1);
-  return user;
+async function findUserByEmail(email: string) {
+  const { users } = await getCollections();
+  const user = await users.findOne(
+    { email: { $regex: `^${escapeRegex(email)}$`, $options: 'i' } },
+    { projection: { _id: 1, id: 1, role: 1, disabled: 1 } },
+  );
+  if (!user) return null;
+  return {
+    id: getCanonicalUserId(user),
+    role: user.role ?? 'student',
+    disabled: Boolean(user.disabled),
+  };
 }
 
-async function findUserById(transaction: ReviewTransaction, userId: string) {
-  const [user] = await transaction
-    .select({
-      id: users.id,
-      role: users.role,
-      disabled: users.disabled,
-    })
-    .from(users)
-    .where(eq(users.id, userId))
-    .limit(1);
-  return user;
+async function findUserById(userId: string) {
+  const { users } = await getCollections();
+  const user = await users.findOne(userIdFilter(userId), {
+    projection: { _id: 1, id: 1, role: 1, disabled: 1 },
+  });
+  if (!user) return null;
+  return {
+    id: getCanonicalUserId(user),
+    role: user.role ?? 'student',
+    disabled: Boolean(user.disabled),
+  };
 }
 
 export async function GET(request: Request, context: RouteContext) {
@@ -90,60 +80,40 @@ export async function GET(request: Request, context: RouteContext) {
   }
 
   try {
-    const [resource] = await getDb()
-      .select()
-      .from(resourceFiles)
-      .where(eq(resourceFiles.id, resourceId))
-      .limit(1);
+    const { resourceFiles, resourceReviewAssignments } = await getCollections();
+    const resource = await resourceFiles.findOne({ id: resourceId });
     if (!resource) return response({ error: 'Resource not found.' }, 404);
 
-    const [active] = await getDb()
-      .select({
-        id: resourceReviewAssignments.id,
-        reviewerId: resourceReviewAssignments.reviewerId,
-        source: resourceReviewAssignments.source,
-        resourceVersion: resourceReviewAssignments.resourceVersion,
-      })
-      .from(resourceReviewAssignments)
-      .where(
-        and(
-          eq(resourceReviewAssignments.resourceId, resourceId),
-          eq(resourceReviewAssignments.assignmentStatus, 'ACTIVE'),
-        ),
-      )
-      .limit(1);
-    const canInspect = canPerformResourceOperation(
-      resource,
-      identity,
-      'VM',
-      {
-        activeReviewer:
-          active?.reviewerId === identity.id &&
-          active?.resourceVersion === resource.currentVersion,
-      },
-    );
+    const active = await resourceReviewAssignments.findOne({
+      resourceId,
+      assignmentStatus: 'ACTIVE',
+    });
+    const canInspect = canPerformResourceOperation(resource, identity, 'VM', {
+      activeReviewer:
+        active?.reviewerId === identity.id &&
+        active?.resourceVersion === resource.currentVersion,
+    });
     if (!canInspect) {
       return response({ error: 'Resource not found.' }, 404);
     }
 
     const canManage = isModerator(identity.role);
-    const [ownInvitation] = await getDb()
-      .select({
-        id: resourceReviewAssignments.id,
-        source: resourceReviewAssignments.source,
-        invitationStatus: resourceReviewAssignments.invitationStatus,
-        createdAt: resourceReviewAssignments.createdAt,
-      })
-      .from(resourceReviewAssignments)
-      .where(
-        and(
-          eq(resourceReviewAssignments.resourceId, resourceId),
-          eq(resourceReviewAssignments.reviewerId, identity.id),
-          eq(resourceReviewAssignments.invitationStatus, 'PENDING'),
-          eq(resourceReviewAssignments.assignmentStatus, 'CLOSED'),
-        ),
-      )
-      .limit(1);
+    const ownInvitation = await resourceReviewAssignments.findOne(
+      {
+        resourceId,
+        reviewerId: identity.id,
+        invitationStatus: 'PENDING',
+        assignmentStatus: 'CLOSED',
+      },
+      {
+        projection: {
+          id: 1,
+          source: 1,
+          invitationStatus: 1,
+          createdAt: 1,
+        },
+      },
+    );
 
     return response({
       activeReviewer: canManage
@@ -157,7 +127,14 @@ export async function GET(request: Request, context: RouteContext) {
         : active?.reviewerId === identity.id
           ? { source: active.source, resourceVersion: active.resourceVersion }
           : null,
-      invitation: ownInvitation ?? null,
+      invitation: ownInvitation
+        ? {
+            id: ownInvitation.id,
+            source: ownInvitation.source,
+            invitationStatus: ownInvitation.invitationStatus,
+            createdAt: ownInvitation.createdAt,
+          }
+        : null,
       canManage,
     });
   } catch (error) {
@@ -238,278 +215,285 @@ export async function POST(request: Request, context: RouteContext) {
   }
 
   try {
-    const result = await getDb().transaction(async (transaction) => {
-      const [resource] = await transaction
-        .select()
-        .from(resourceFiles)
-        .where(eq(resourceFiles.id, resourceId))
-        .for('update')
-        .limit(1);
-      if (!resource || resource.status !== 'PND' || resource.deletedAt) {
-        return { error: 'Resource not found.', status: 404 };
+    const { resourceFiles, resourceReviewAssignments, resourceReviewEvents } =
+      await getCollections();
+
+    const resource = await resourceFiles.findOne({ id: resourceId });
+    if (!resource || resource.status !== 'PND' || resource.deletedAt) {
+      return response({ error: 'Resource not found.' }, 404);
+    }
+
+    const active = await resourceReviewAssignments.findOne({
+      resourceId,
+      assignmentStatus: 'ACTIVE',
+    });
+
+    if (action === 'claim') {
+      if (
+        !isModerator(identity.role) ||
+        resource.uploaderId === identity.id ||
+        active ||
+        !canPerformResourceOperation(resource, identity, 'CL')
+      ) {
+        return response({ error: 'Review claim is not permitted.' }, 403);
+      }
+      const createdId = randomUUID();
+      await resourceReviewAssignments.insertOne({
+        id: createdId,
+        resourceId,
+        reviewerId: identity.id,
+        assignedById: identity.id,
+        source: 'SELF_CLAIM',
+        invitationStatus: 'NONE',
+        assignmentStatus: 'ACTIVE',
+        resourceVersion: resource.currentVersion,
+        invitedAt: null,
+        acceptedAt: null,
+        closedAt: null,
+        createdAt: new Date(),
+      });
+      await resourceReviewEvents.insertOne({
+        id: randomUUID(),
+        resourceId,
+        assignmentId: createdId,
+        actorId: identity.id,
+        targetUserId: identity.id,
+        eventType: 'CLAIMED',
+        fromStatus: resource.status,
+        toStatus: resource.status,
+        resourceVersion: resource.currentVersion,
+        comment: null,
+        createdAt: new Date(),
+      });
+      return response({ id: createdId, status: 'ACTIVE' }, 201);
+    }
+
+    if (action === 'assign' || action === 'request' || action === 'reassign') {
+      const ownerRequest = action === 'request';
+      const canAssign = isModerator(identity.role);
+      if (
+        resource.status !== 'PND' ||
+        (ownerRequest
+          ? resource.uploaderId !== identity.id
+          : !canAssign) ||
+        (action !== 'reassign' && active)
+      ) {
+        return response({ error: 'Reviewer assignment is not permitted.' }, 403);
+      }
+      const candidate = await findUserByEmail(email!);
+      if (
+        !candidate ||
+        candidate.disabled ||
+        candidate.id === resource.uploaderId ||
+        (ownerRequest
+          ? !['student', 'contributor'].includes(candidate.role)
+          : !isModerator(candidate.role) &&
+            !['student', 'contributor'].includes(candidate.role))
+      ) {
+        return response({ error: 'Reviewer cannot be assigned.' }, 400);
       }
 
-      const [active] = await transaction
-        .select()
-        .from(resourceReviewAssignments)
-        .where(
-          and(
-            eq(resourceReviewAssignments.resourceId, resourceId),
-            eq(resourceReviewAssignments.assignmentStatus, 'ACTIVE'),
-          ),
-        )
-        .limit(1);
-
-      if (action === 'claim') {
-        if (
-          !isModerator(identity.role) ||
-          resource.uploaderId === identity.id ||
-          active ||
-          !canPerformResourceOperation(resource, identity, 'CL')
-        ) {
-          return { error: 'Review claim is not permitted.', status: 403 };
-        }
-        const [created] = await transaction
-          .insert(resourceReviewAssignments)
-          .values({
-            resourceId,
-            reviewerId: identity.id,
-            assignedById: identity.id,
-            source: 'SELF_CLAIM',
-            invitationStatus: 'NONE',
-            assignmentStatus: 'ACTIVE',
-            resourceVersion: resource.currentVersion,
-          })
-          .returning({ id: resourceReviewAssignments.id });
-        await transaction.insert(resourceReviewEvents).values({
-          resourceId,
-          assignmentId: created.id,
-          actorId: identity.id,
-          targetUserId: identity.id,
-          eventType: 'CLAIMED',
-          fromStatus: resource.status,
-          toStatus: resource.status,
-          resourceVersion: resource.currentVersion,
-        });
-        return { value: { id: created.id, status: 'ACTIVE' }, status: 201 };
-      }
-
-      if (action === 'assign' || action === 'request' || action === 'reassign') {
-        const ownerRequest = action === 'request';
-        const canAssign = isModerator(identity.role);
-        if (
-          resource.status !== 'PND' ||
-          (ownerRequest
-            ? resource.uploaderId !== identity.id
-            : !canAssign) ||
-          (action !== 'reassign' && active)
-        ) {
-          return { error: 'Reviewer assignment is not permitted.', status: 403 };
-        }
-        const candidate = await findUserByEmail(transaction, email!);
-        if (
-          !candidate ||
-          candidate.disabled ||
-          candidate.id === resource.uploaderId ||
-          (ownerRequest
-            ? !['student', 'contributor'].includes(candidate.role)
-            : !isModerator(candidate.role) &&
-              !['student', 'contributor'].includes(candidate.role))
-        ) {
-          return { error: 'Reviewer cannot be assigned.', status: 400 };
-        }
-
-        if (action === 'reassign' && active) {
-          await transaction
-            .update(resourceReviewAssignments)
-            .set({
+      if (action === 'reassign' && active) {
+        await resourceReviewAssignments.updateOne(
+          { id: active.id },
+          {
+            $set: {
               assignmentStatus: 'REVOKED',
               invitationStatus: 'REVOKED',
               closedAt: new Date(),
-            })
-            .where(eq(resourceReviewAssignments.id, active.id));
-          await transaction.insert(resourceReviewEvents).values({
-            resourceId,
-            assignmentId: active.id,
-            actorId: identity.id,
-            targetUserId: active.reviewerId,
-            eventType: 'REASSIGNED',
-            fromStatus: resource.status,
-            toStatus: resource.status,
-            resourceVersion: resource.currentVersion,
-          });
-        }
-
-        const directModeratorAssignment =
-          !ownerRequest && isModerator(candidate.role);
-        const invitationStatus = ownerRequest
-          ? 'REQUESTED'
-          : directModeratorAssignment
-            ? 'NONE'
-            : 'PENDING';
-        const assignmentStatus = directModeratorAssignment ? 'ACTIVE' : 'CLOSED';
-        const [created] = await transaction
-          .insert(resourceReviewAssignments)
-          .values({
-            resourceId,
-            reviewerId: candidate.id,
-            assignedById: identity.id,
-            source: ownerRequest
-              ? 'OWNER_REQUEST'
-              : directModeratorAssignment
-                ? 'DIRECT'
-                : 'INVITATION',
-            invitationStatus,
-            assignmentStatus,
-            resourceVersion: resource.currentVersion,
-            invitedAt: ownerRequest || directModeratorAssignment ? null : new Date(),
-          })
-          .returning({ id: resourceReviewAssignments.id });
-        await transaction.insert(resourceReviewEvents).values({
+            },
+          },
+        );
+        await resourceReviewEvents.insertOne({
+          id: randomUUID(),
           resourceId,
-          assignmentId: created.id,
+          assignmentId: active.id,
           actorId: identity.id,
-          targetUserId: candidate.id,
-          eventType: ownerRequest
-            ? 'REQUESTED'
-            : directModeratorAssignment
-              ? 'ASSIGNED'
-              : 'INVITED',
+          targetUserId: active.reviewerId,
+          eventType: 'REASSIGNED',
           fromStatus: resource.status,
           toStatus: resource.status,
           resourceVersion: resource.currentVersion,
+          comment: null,
+          createdAt: new Date(),
         });
-        return {
-          value: { id: created.id, status: invitationStatus },
-          status: 201,
-        };
       }
 
-      const [assignment] = await transaction
-        .select()
-        .from(resourceReviewAssignments)
-        .where(
-          and(
-            eq(resourceReviewAssignments.id, assignmentId!),
-            eq(resourceReviewAssignments.resourceId, resourceId),
-          ),
-        )
-        .for('update')
-        .limit(1);
-      if (!assignment) {
-        return { error: 'Reviewer assignment not found.', status: 404 };
-      }
+      const directModeratorAssignment =
+        !ownerRequest && isModerator(candidate.role);
+      const invitationStatus = ownerRequest
+        ? 'REQUESTED'
+        : directModeratorAssignment
+          ? 'NONE'
+          : 'PENDING';
+      const assignmentStatus = directModeratorAssignment ? 'ACTIVE' : 'CLOSED';
+      const createdId = randomUUID();
+      await resourceReviewAssignments.insertOne({
+        id: createdId,
+        resourceId,
+        reviewerId: candidate.id,
+        assignedById: identity.id,
+        source: ownerRequest
+          ? 'OWNER_REQUEST'
+          : directModeratorAssignment
+            ? 'DIRECT'
+            : 'INVITATION',
+        invitationStatus,
+        assignmentStatus,
+        resourceVersion: resource.currentVersion,
+        invitedAt: ownerRequest || directModeratorAssignment ? null : new Date(),
+        acceptedAt: null,
+        closedAt: null,
+        createdAt: new Date(),
+      });
+      await resourceReviewEvents.insertOne({
+        id: randomUUID(),
+        resourceId,
+        assignmentId: createdId,
+        actorId: identity.id,
+        targetUserId: candidate.id,
+        eventType: ownerRequest
+          ? 'REQUESTED'
+          : directModeratorAssignment
+            ? 'ASSIGNED'
+            : 'INVITED',
+        fromStatus: resource.status,
+        toStatus: resource.status,
+        resourceVersion: resource.currentVersion,
+        comment: null,
+        createdAt: new Date(),
+      });
+      return response({ id: createdId, status: invitationStatus }, 201);
+    }
 
-      if (action === 'approve-request') {
-        if (
-          !isModerator(identity.role) ||
-          assignment.source !== 'OWNER_REQUEST' ||
-          assignment.invitationStatus !== 'REQUESTED' ||
-          assignment.assignmentStatus !== 'CLOSED' ||
-          assignment.resourceVersion !== resource.currentVersion ||
-          active
-        ) {
-          return { error: 'Reviewer request cannot be approved.', status: 403 };
-        }
-        const candidate = await findUserById(transaction, assignment.reviewerId);
-        if (
-          !candidate ||
-          candidate.disabled ||
-          !['student', 'contributor'].includes(candidate.role)
-        ) {
-          return { error: 'Reviewer cannot be assigned.', status: 400 };
-        }
-        await transaction
-          .update(resourceReviewAssignments)
-          .set({
+    const assignment = await resourceReviewAssignments.findOne({
+      id: assignmentId!,
+      resourceId,
+    });
+    if (!assignment) {
+      return response({ error: 'Reviewer assignment not found.' }, 404);
+    }
+
+    if (action === 'approve-request') {
+      if (
+        !isModerator(identity.role) ||
+        assignment.source !== 'OWNER_REQUEST' ||
+        assignment.invitationStatus !== 'REQUESTED' ||
+        assignment.assignmentStatus !== 'CLOSED' ||
+        assignment.resourceVersion !== resource.currentVersion ||
+        active
+      ) {
+        return response({ error: 'Reviewer request cannot be approved.' }, 403);
+      }
+      const candidate = await findUserById(assignment.reviewerId);
+      if (
+        !candidate ||
+        candidate.disabled ||
+        !['student', 'contributor'].includes(candidate.role)
+      ) {
+        return response({ error: 'Reviewer cannot be assigned.' }, 400);
+      }
+      await resourceReviewAssignments.updateOne(
+        { id: assignment.id },
+        {
+          $set: {
             source: 'INVITATION',
             invitationStatus: 'PENDING',
             assignedById: identity.id,
             invitedAt: new Date(),
-          })
-          .where(eq(resourceReviewAssignments.id, assignment.id));
-        await transaction.insert(resourceReviewEvents).values({
-          resourceId,
-          assignmentId: assignment.id,
-          actorId: identity.id,
-          targetUserId: assignment.reviewerId,
-          eventType: 'INVITED',
-          fromStatus: resource.status,
-          toStatus: resource.status,
-          resourceVersion: resource.currentVersion,
-        });
-        return { value: { id: assignment.id, status: 'PENDING' }, status: 200 };
-      }
+          },
+        },
+      );
+      await resourceReviewEvents.insertOne({
+        id: randomUUID(),
+        resourceId,
+        assignmentId: assignment.id,
+        actorId: identity.id,
+        targetUserId: assignment.reviewerId,
+        eventType: 'INVITED',
+        fromStatus: resource.status,
+        toStatus: resource.status,
+        resourceVersion: resource.currentVersion,
+        comment: null,
+        createdAt: new Date(),
+      });
+      return response({ id: assignment.id, status: 'PENDING' }, 200);
+    }
 
-      if (action === 'accept' || action === 'decline') {
-        if (
-          assignment.reviewerId !== identity.id ||
-          assignment.invitationStatus !== 'PENDING' ||
-          assignment.assignmentStatus !== 'CLOSED' ||
-          assignment.resourceVersion !== resource.currentVersion
-        ) {
-          return { error: 'Reviewer invitation is no longer active.', status: 404 };
-        }
-        if (action === 'accept' && active) {
-          return { error: 'Another reviewer is already assigned.', status: 409 };
-        }
-        const accepted = action === 'accept';
-        await transaction
-          .update(resourceReviewAssignments)
-          .set({
+    if (action === 'accept' || action === 'decline') {
+      if (
+        assignment.reviewerId !== identity.id ||
+        assignment.invitationStatus !== 'PENDING' ||
+        assignment.assignmentStatus !== 'CLOSED' ||
+        assignment.resourceVersion !== resource.currentVersion
+      ) {
+        return response({ error: 'Reviewer invitation is no longer active.' }, 404);
+      }
+      if (action === 'accept' && active) {
+        return response({ error: 'Another reviewer is already assigned.' }, 409);
+      }
+      const accepted = action === 'accept';
+      await resourceReviewAssignments.updateOne(
+        { id: assignment.id },
+        {
+          $set: {
             invitationStatus: accepted ? 'ACCEPTED' : 'DECLINED',
             assignmentStatus: accepted ? 'ACTIVE' : 'DECLINED',
             acceptedAt: accepted ? new Date() : null,
             closedAt: accepted ? null : new Date(),
-          })
-          .where(eq(resourceReviewAssignments.id, assignment.id));
-        await transaction.insert(resourceReviewEvents).values({
-          resourceId,
-          assignmentId: assignment.id,
-          actorId: identity.id,
-          targetUserId: identity.id,
-          eventType: accepted ? 'ACCEPTED' : 'DECLINED',
-          fromStatus: resource.status,
-          toStatus: resource.status,
-          resourceVersion: resource.currentVersion,
-        });
-        return {
-          value: { id: assignment.id, status: accepted ? 'ACTIVE' : 'DECLINED' },
-          status: 200,
-        };
-      }
+          },
+        },
+      );
+      await resourceReviewEvents.insertOne({
+        id: randomUUID(),
+        resourceId,
+        assignmentId: assignment.id,
+        actorId: identity.id,
+        targetUserId: identity.id,
+        eventType: accepted ? 'ACCEPTED' : 'DECLINED',
+        fromStatus: resource.status,
+        toStatus: resource.status,
+        resourceVersion: resource.currentVersion,
+        comment: null,
+        createdAt: new Date(),
+      });
+      return response(
+        { id: assignment.id, status: accepted ? 'ACTIVE' : 'DECLINED' },
+        200,
+      );
+    }
 
-      if (action === 'revoke') {
-        if (!isModerator(identity.role) || assignment.assignmentStatus !== 'ACTIVE') {
-          return { error: 'Reviewer revocation is not permitted.', status: 403 };
-        }
-        await transaction
-          .update(resourceReviewAssignments)
-          .set({
+    if (action === 'revoke') {
+      if (!isModerator(identity.role) || assignment.assignmentStatus !== 'ACTIVE') {
+        return response({ error: 'Reviewer revocation is not permitted.' }, 403);
+      }
+      await resourceReviewAssignments.updateOne(
+        { id: assignment.id },
+        {
+          $set: {
             assignmentStatus: 'REVOKED',
             invitationStatus: 'REVOKED',
             closedAt: new Date(),
-          })
-          .where(eq(resourceReviewAssignments.id, assignment.id));
-        await transaction.insert(resourceReviewEvents).values({
-          resourceId,
-          assignmentId: assignment.id,
-          actorId: identity.id,
-          targetUserId: assignment.reviewerId,
-          eventType: 'REVOKED',
-          fromStatus: resource.status,
-          toStatus: resource.status,
-          resourceVersion: resource.currentVersion,
-        });
-        return { value: { id: assignment.id, status: 'REVOKED' }, status: 200 };
-      }
+          },
+        },
+      );
+      await resourceReviewEvents.insertOne({
+        id: randomUUID(),
+        resourceId,
+        assignmentId: assignment.id,
+        actorId: identity.id,
+        targetUserId: assignment.reviewerId,
+        eventType: 'REVOKED',
+        fromStatus: resource.status,
+        toStatus: resource.status,
+        resourceVersion: resource.currentVersion,
+        comment: null,
+        createdAt: new Date(),
+      });
+      return response({ id: assignment.id, status: 'REVOKED' }, 200);
+    }
 
-      return { error: 'Invalid reviewer request.', status: 400 };
-    });
-
-    return result.error
-      ? response({ error: result.error }, result.status)
-      : response(result.value, result.status);
+    return response({ error: 'Invalid reviewer request.' }, 400);
   } catch (error) {
     console.error('Resource reviewer workflow failed.', error);
     return response(

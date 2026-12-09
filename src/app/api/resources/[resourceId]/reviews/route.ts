@@ -1,12 +1,6 @@
-import { and, eq, inArray } from 'drizzle-orm';
+import { randomUUID } from 'node:crypto';
 import { NextResponse } from 'next/server';
-import { getDb } from '@/db/client';
-import {
-  resourceFiles,
-  resourceReviewAssignments,
-  resourceReviewEvents,
-  users,
-} from '@/db/schema';
+import { getCanonicalUserId, getCollections } from '@/db/client';
 import { resolveRequesterIdentity } from '@/lib/requester-identity';
 import {
   canPerformResourceOperation,
@@ -30,28 +24,19 @@ function response(body: unknown, status = 200) {
 }
 
 async function getReviewContext(resourceId: string, userId: string) {
-  const [resource] = await getDb()
-    .select()
-    .from(resourceFiles)
-    .where(eq(resourceFiles.id, resourceId))
-    .limit(1);
+  const { resourceFiles, resourceReviewAssignments } = await getCollections();
+  const resource = await resourceFiles.findOne({ id: resourceId });
   if (!resource) return { resource: null, activeReviewer: false };
 
-  const [assignment] = await getDb()
-    .select({ id: resourceReviewAssignments.id })
-    .from(resourceReviewAssignments)
-    .where(
-      and(
-        eq(resourceReviewAssignments.resourceId, resourceId),
-        eq(resourceReviewAssignments.reviewerId, userId),
-        eq(resourceReviewAssignments.assignmentStatus, 'ACTIVE'),
-        eq(
-          resourceReviewAssignments.resourceVersion,
-          resource.currentVersion,
-        ),
-      ),
-    )
-    .limit(1);
+  const assignment = await resourceReviewAssignments.findOne(
+    {
+      resourceId,
+      reviewerId: userId,
+      assignmentStatus: 'ACTIVE',
+      resourceVersion: resource.currentVersion,
+    },
+    { projection: { id: 1 } },
+  );
   return { resource, activeReviewer: Boolean(assignment) };
 }
 
@@ -85,39 +70,20 @@ export async function GET(request: Request, context: RouteContext) {
       return response({ error: 'Resource not found.' }, 404);
     }
 
-    const events = await getDb()
-      .select({
-        id: resourceReviewEvents.id,
-        actorId: resourceReviewEvents.actorId,
-        targetUserId: resourceReviewEvents.targetUserId,
-        eventType: resourceReviewEvents.eventType,
-        fromStatus: resourceReviewEvents.fromStatus,
-        toStatus: resourceReviewEvents.toStatus,
-        resourceVersion: resourceReviewEvents.resourceVersion,
-        comment: resourceReviewEvents.comment,
-        createdAt: resourceReviewEvents.createdAt,
-      })
-      .from(resourceReviewEvents)
-      .where(eq(resourceReviewEvents.resourceId, resourceId))
-      .orderBy(resourceReviewEvents.createdAt);
-    const userIds = [
-      ...new Set(
-        events.flatMap((event) =>
-          [event.actorId, event.targetUserId].filter(
-            (id): id is string => Boolean(id),
-          ),
-        ),
-      ),
-    ];
-    const names =
-      userIds.length > 0
-        ? await getDb()
-            .select({ id: users.id, name: users.name, email: users.email })
-            .from(users)
-            .where(inArray(users.id, userIds))
+    const { resourceReviewEvents, users } = await getCollections();
+    const events = await resourceReviewEvents
+      .find({ resourceId })
+      .sort({ createdAt: 1 })
+      .toArray();
+
+    const userRows =
+      events.some((e) => e.actorId || e.targetUserId)
+        ? await users
+            .find({}, { projection: { _id: 1, id: 1, name: 1, email: 1 } })
+            .toArray()
         : [];
     const nameById = new Map(
-      names.map((user) => [user.id, user.name || user.email]),
+      userRows.map((u) => [getCanonicalUserId(u), u.name || u.email]),
     );
     return response(
       events.map((event) => ({
@@ -146,7 +112,10 @@ export async function POST(request: Request, context: RouteContext) {
     identity = await resolveRequesterIdentity(request);
   } catch (error) {
     console.error('Resource review identity lookup failed.', error);
-    return response({ error: 'Review comments are temporarily unavailable.' }, 503);
+    return response(
+      { error: 'Review comments are temporarily unavailable.' },
+      503,
+    );
   }
   if (identity.kind !== 'user') {
     return response({ error: 'Authentication required.' }, 401);
@@ -176,50 +145,57 @@ export async function POST(request: Request, context: RouteContext) {
   const comment = value.comment.trim();
 
   try {
-    const result = await getDb().transaction(async (transaction) => {
-      const [resource] = await transaction
-        .select()
-        .from(resourceFiles)
-        .where(eq(resourceFiles.id, resourceId))
-        .for('update')
-        .limit(1);
-      if (!resource) return false;
-      const [assignment] = await transaction
-        .select({ id: resourceReviewAssignments.id })
-        .from(resourceReviewAssignments)
-        .where(
-          and(
-            eq(resourceReviewAssignments.resourceId, resourceId),
-            eq(resourceReviewAssignments.reviewerId, identity.id),
-            eq(resourceReviewAssignments.resourceVersion, resource.currentVersion),
-            eq(resourceReviewAssignments.assignmentStatus, 'ACTIVE'),
-          ),
-        )
-        .limit(1);
-      if (
-        !canPerformResourceOperation(resource, identity, 'CM', {
-          activeReviewer: Boolean(assignment),
-        })
-      ) {
-        return false;
-      }
-      await transaction.insert(resourceReviewEvents).values({
+    const { resourceFiles, resourceReviewAssignments, resourceReviewEvents } =
+      await getCollections();
+
+    const resource = await resourceFiles.findOne({ id: resourceId });
+    if (!resource) {
+      return response(
+        { error: 'Resource not found or commenting is not permitted.' },
+        404,
+      );
+    }
+
+    const assignment = await resourceReviewAssignments.findOne(
+      {
         resourceId,
-        assignmentId: assignment?.id,
-        actorId: identity.id,
-        eventType: 'COMMENTED',
-        fromStatus: resource.status,
-        toStatus: resource.status,
+        reviewerId: identity.id,
         resourceVersion: resource.currentVersion,
-        comment,
-      });
-      return true;
+        assignmentStatus: 'ACTIVE',
+      },
+      { projection: { id: 1 } },
+    );
+    if (
+      !canPerformResourceOperation(resource, identity, 'CM', {
+        activeReviewer: Boolean(assignment),
+      })
+    ) {
+      return response(
+        { error: 'Resource not found or commenting is not permitted.' },
+        404,
+      );
+    }
+
+    await resourceReviewEvents.insertOne({
+      id: randomUUID(),
+      resourceId,
+      assignmentId: assignment?.id ?? null,
+      actorId: identity.id,
+      targetUserId: null,
+      eventType: 'COMMENTED',
+      fromStatus: resource.status,
+      toStatus: resource.status,
+      resourceVersion: resource.currentVersion,
+      comment,
+      createdAt: new Date(),
     });
-    return result
-      ? response({ created: true }, 201)
-      : response({ error: 'Resource not found or commenting is not permitted.' }, 404);
+
+    return response({ created: true }, 201);
   } catch (error) {
     console.error('Resource review comment failed.', error);
-    return response({ error: 'Review comment is temporarily unavailable.' }, 503);
+    return response(
+      { error: 'Review comment is temporarily unavailable.' },
+      503,
+    );
   }
 }

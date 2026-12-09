@@ -1,6 +1,8 @@
 'use client';
 
 import React from 'react';
+import Link from 'next/link';
+import { signIn } from 'next-auth/react';
 import { UserRole } from '@/types';
 import { AcademicCapIcon, UploadCloudIcon, ShieldCheckIcon, SearchIcon } from './icons';
 
@@ -97,8 +99,8 @@ export function Navbar({
             </button>}
 
             {(currentRole === 'moderator' || currentRole === 'admin') && (
-              <button
-                onClick={() => onTabChange('moderator')}
+              <Link
+                href="/moderator"
                 className={`px-3 py-2 rounded-lg text-sm font-medium transition-colors relative ${
                   activeTab === 'moderator'
                     ? 'bg-purple-50 text-purple-700 font-semibold'
@@ -114,12 +116,12 @@ export function Navbar({
                     {pendingReviewCount}
                   </span>
                 )}
-              </button>
+              </Link>
             )}
 
             {currentRole === 'admin' && (
-              <button
-                onClick={() => onTabChange('admin')}
+              <Link
+                href="/admin"
                 className={`px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
                   activeTab === 'admin'
                     ? 'bg-slate-900 text-white'
@@ -127,21 +129,22 @@ export function Navbar({
                 }`}
               >
                 Admin Catalog
-              </button>
+              </Link>
             )}
           </nav>
         </div>
 
         {/* Right Action Bar */}
         <div className="flex items-center gap-3">
-          {!currentRole && <form action="/api/auth/signin/google" method="get">
+          {!currentRole && (
             <button
-              type="submit"
+              type="button"
+              onClick={() => void signIn('google')}
               className="rounded-xl border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
             >
               Sign in with Google
             </button>
-          </form>}
+          )}
 
           {/* Quick Search */}
           <button

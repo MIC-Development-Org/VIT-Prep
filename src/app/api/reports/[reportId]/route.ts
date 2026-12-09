@@ -1,7 +1,6 @@
-import { eq } from 'drizzle-orm';
+import { randomUUID } from 'node:crypto';
 import { NextResponse } from 'next/server';
-import { getDb } from '@/db/client';
-import { resourceFiles, resourceReports, resourceReviewEvents } from '@/db/schema';
+import { getCollections } from '@/db/client';
 import { resolveRequesterIdentity } from '@/lib/requester-identity';
 import {
   canPerformResourceOperation,
@@ -62,81 +61,91 @@ export async function PATCH(request: Request, context: RouteContext) {
   }
 
   try {
-    const result = await getDb().transaction(async (transaction) => {
-      const [report] = await transaction
-        .select()
-        .from(resourceReports)
-        .where(eq(resourceReports.id, reportId))
-        .for('update')
-        .limit(1);
-      if (!report) return { error: 'Report not found.', status: 404 };
-      if (report.status !== 'OPEN') {
-        return { error: 'Report has already been resolved.', status: 409 };
-      }
+    const { resourceReports, resourceFiles, resourceReviewEvents } =
+      await getCollections();
 
-      const [resource] = await transaction
-        .select()
-        .from(resourceFiles)
-        .where(eq(resourceFiles.id, report.resourceId))
-        .for('update')
-        .limit(1);
-      if (!resource) return { error: 'Resource not found.', status: 404 };
-      if (
-        input.action === 'flag' &&
-        !canPerformResourceOperation(resource, identity, 'FL')
-      ) {
-        return { error: 'Resource cannot be flagged in its current state.', status: 409 };
-      }
+    const report = await resourceReports.findOne({ id: reportId });
+    if (!report) return response({ error: 'Report not found.' }, 404);
+    if (report.status !== 'OPEN') {
+      return response({ error: 'Report has already been resolved.' }, 409);
+    }
 
-      const eventComment =
-        input.action === 'flag'
-          ? `${report.reason}: ${report.notes}`
-          : `Report ${reportId} resolved.`;
-      if (input.action === 'flag') {
-        await transaction
-          .update(resourceFiles)
-          .set({ status: 'CHG', visibility: 'UNP' })
-          .where(eq(resourceFiles.id, report.resourceId));
-        await transaction.insert(resourceReviewEvents).values({
-          resourceId: report.resourceId,
-          actorId: identity.id,
-          eventType: 'FLAGGED',
-          fromStatus: resource.status,
-          toStatus: 'CHG',
-          resourceVersion: resource.currentVersion,
-          comment: eventComment,
-        });
-      }
+    const resource = await resourceFiles.findOne({ id: report.resourceId });
+    if (!resource) return response({ error: 'Resource not found.' }, 404);
+    if (
+      input.action === 'flag' &&
+      !canPerformResourceOperation(resource, identity, 'FL')
+    ) {
+      return response(
+        { error: 'Resource cannot be flagged in its current state.' },
+        409,
+      );
+    }
 
-      await transaction
-        .update(resourceReports)
-        .set({
+    const eventComment =
+      input.action === 'flag'
+        ? `${report.reason}: ${report.notes}`
+        : `Report ${reportId} resolved.`;
+
+    if (input.action === 'flag') {
+      await resourceFiles.updateOne(
+        { id: report.resourceId },
+        { $set: { status: 'CHG', visibility: 'UNP' } },
+      );
+      await resourceReviewEvents.insertOne({
+        id: randomUUID(),
+        resourceId: report.resourceId,
+        assignmentId: null,
+        actorId: identity.id,
+        targetUserId: null,
+        eventType: 'FLAGGED',
+        fromStatus: resource.status,
+        toStatus: 'CHG',
+        resourceVersion: resource.currentVersion,
+        comment: eventComment,
+        createdAt: new Date(),
+      });
+    }
+
+    const resolvedReport = await resourceReports.findOneAndUpdate(
+      { id: reportId, status: 'OPEN' },
+      {
+        $set: {
           status: 'RESOLVED',
           resolvedById: identity.id,
           resolvedAt: new Date(),
-        })
-        .where(eq(resourceReports.id, reportId));
-      await transaction.insert(resourceReviewEvents).values({
-        resourceId: report.resourceId,
-        actorId: identity.id,
-        eventType: 'REPORT_RESOLVED',
-        resourceVersion: resource.currentVersion,
-        comment: eventComment,
-      });
-      return {
-        value: {
-          id: reportId,
-          resolved: true,
-          ...(input.action === 'flag' ? { flagged: true } : {}),
         },
-        status: 200,
-      };
+      },
+      { returnDocument: 'after' },
+    );
+    if (!resolvedReport) {
+      return response({ error: 'Report has already been resolved.' }, 409);
+    }
+
+    await resourceReviewEvents.insertOne({
+      id: randomUUID(),
+      resourceId: report.resourceId,
+      assignmentId: null,
+      actorId: identity.id,
+      targetUserId: null,
+      eventType: 'REPORT_RESOLVED',
+      fromStatus: null,
+      toStatus: null,
+      resourceVersion: resource.currentVersion,
+      comment: eventComment,
+      createdAt: new Date(),
     });
-    return 'error' in result
-      ? response({ error: result.error }, result.status)
-      : response(result.value, result.status);
+
+    return response({
+      id: reportId,
+      resolved: true,
+      ...(input.action === 'flag' ? { flagged: true } : {}),
+    });
   } catch (error) {
     console.error('Report resolution failed.', error);
-    return response({ error: 'Report resolution is temporarily unavailable.' }, 503);
+    return response(
+      { error: 'Report resolution is temporarily unavailable.' },
+      503,
+    );
   }
 }

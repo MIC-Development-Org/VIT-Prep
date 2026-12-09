@@ -1,7 +1,5 @@
-import { and, eq } from 'drizzle-orm';
 import { NextResponse } from 'next/server';
-import { getDb } from '@/db/client';
-import { resourceFiles, resourceReviewAssignments } from '@/db/schema';
+import { getCollections } from '@/db/client';
 import { resolveRequesterIdentity } from '@/lib/requester-identity';
 import { canPerformResourceOperation } from '@/lib/resource-access';
 import { isResourceId } from '@/lib/resource-url';
@@ -97,21 +95,8 @@ async function handleDownload(request: Request, context: DownloadContext) {
 
   let record;
   try {
-    [record] = await getDb()
-      .select({
-        id: resourceFiles.id,
-        uploaderId: resourceFiles.uploaderId,
-        objectKey: resourceFiles.objectKey,
-        contentType: resourceFiles.contentType,
-        contentLength: resourceFiles.contentLength,
-        status: resourceFiles.status,
-        visibility: resourceFiles.visibility,
-        deletedAt: resourceFiles.deletedAt,
-        currentVersion: resourceFiles.currentVersion,
-      })
-      .from(resourceFiles)
-      .where(eq(resourceFiles.id, requestedIdOrKey))
-      .limit(1);
+    const { resourceFiles } = await getCollections();
+    record = await resourceFiles.findOne({ id: requestedIdOrKey });
   } catch (error) {
     console.error('Upload record lookup failed.', error);
     return NextResponse.json(
@@ -124,21 +109,16 @@ async function handleDownload(request: Request, context: DownloadContext) {
   let activeReviewer = false;
   if (identity.kind === 'user') {
     try {
-      const [assignment] = await getDb()
-        .select({ id: resourceReviewAssignments.id })
-        .from(resourceReviewAssignments)
-        .where(
-          and(
-            eq(resourceReviewAssignments.resourceId, record.id),
-            eq(resourceReviewAssignments.reviewerId, identity.id),
-            eq(
-              resourceReviewAssignments.resourceVersion,
-              record.currentVersion,
-            ),
-            eq(resourceReviewAssignments.assignmentStatus, 'ACTIVE'),
-          ),
-        )
-        .limit(1);
+      const { resourceReviewAssignments } = await getCollections();
+      const assignment = await resourceReviewAssignments.findOne(
+        {
+          resourceId: record.id,
+          reviewerId: identity.id,
+          resourceVersion: record.currentVersion,
+          assignmentStatus: 'ACTIVE',
+        },
+        { projection: { id: 1 } },
+      );
       activeReviewer = Boolean(assignment);
     } catch (error) {
       console.error('Resource reviewer lookup failed.', error);

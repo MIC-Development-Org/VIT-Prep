@@ -1,8 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import { eq } from 'drizzle-orm';
 import { NextResponse } from 'next/server';
-import { getDb } from '@/db/client';
-import { resourceCatalog, resourceFiles, users } from '@/db/schema';
+import { getCollections, userIdFilter } from '@/db/client';
 import { getAuthenticatedUser } from '@/lib/requester-identity';
 import {
   contentTypeMatchesFilename,
@@ -237,11 +235,10 @@ export async function POST(request: Request) {
 
   let uploader;
   try {
-    [uploader] = await getDb()
-      .select({ name: users.name, email: users.email })
-      .from(users)
-      .where(eq(users.id, userId))
-      .limit(1);
+    const { users } = await getCollections();
+    uploader = await users.findOne(userIdFilter(userId), {
+      projection: { name: 1, email: 1 },
+    });
   } catch (error) {
     console.error('Upload owner lookup failed.', error);
     return jsonResponse({ error: 'Upload is temporarily unavailable.' }, 503);
@@ -287,40 +284,35 @@ export async function POST(request: Request) {
 
   const id = randomUUID();
   const fileUrl = resourceDownloadPath(id);
-  let record;
+  const createdAt = new Date();
+  const record = { id, status: 'DFT' as const, createdAt };
   try {
-    record = await getDb().transaction(async (transaction) => {
-      const [created] = await transaction
-        .insert(resourceFiles)
-        .values({
-          id,
-          uploaderId: userId,
-          objectKey,
-          contentType: file.type,
-          contentLength: file.size,
-          status: 'DFT',
-          visibility: 'UNP',
-        })
-        .returning({
-          id: resourceFiles.id,
-          status: resourceFiles.status,
-          createdAt: resourceFiles.createdAt,
-        });
+    const { resourceFiles, resourceCatalog } = await getCollections();
+    await resourceFiles.insertOne({
+      id,
+      uploaderId: userId,
+      objectKey,
+      contentType: file.type,
+      contentLength: file.size,
+      status: 'DFT',
+      visibility: 'UNP',
+      deletedAt: null,
+      currentVersion: 1,
+      migrationAttention: false,
+      createdAt,
+    });
 
-      await transaction.insert(resourceCatalog).values({
-        resourceId: id,
-        title,
-        description,
-        subjectId,
-        subjectCode,
-        subjectName,
-        moduleNumber,
-        resourceType: validResourceType,
-        academicYear: academicYear || null,
-        slot: slot || null,
-      });
-
-      return created;
+    await resourceCatalog.insertOne({
+      resourceId: id,
+      title,
+      description,
+      subjectId,
+      subjectCode,
+      subjectName,
+      moduleNumber,
+      resourceType: validResourceType,
+      academicYear: academicYear || null,
+      slot: slot || null,
     });
   } catch (error) {
     await removeUploadedObject(objectKey);

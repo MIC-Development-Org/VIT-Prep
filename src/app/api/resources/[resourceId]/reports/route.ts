@@ -1,7 +1,6 @@
-import { eq } from 'drizzle-orm';
+import { randomUUID } from 'node:crypto';
 import { NextResponse } from 'next/server';
-import { getDb } from '@/db/client';
-import { resourceFiles, resourceReports, resourceReviewEvents } from '@/db/schema';
+import { getCollections } from '@/db/client';
 import { resolveRequesterIdentity } from '@/lib/requester-identity';
 import { canPerformResourceOperation } from '@/lib/resource-access';
 import { isResourceId } from '@/lib/resource-url';
@@ -66,55 +65,64 @@ export async function POST(request: Request, context: RouteContext) {
   ) {
     return response({ error: 'Invalid report.' }, 400);
   }
-  const reason = input.reason;
+  const reason = input.reason as
+    | 'INCORRECT_CONTENT'
+    | 'DUPLICATE'
+    | 'INAPPROPRIATE'
+    | 'WRONG_TAGGING';
   const notes = input.notes.trim();
 
   try {
-    const report = await getDb().transaction(async (transaction) => {
-      const [resource] = await transaction
-        .select()
-        .from(resourceFiles)
-        .where(eq(resourceFiles.id, resourceId))
-        .for('update')
-        .limit(1);
-      if (!resource || !canPerformResourceOperation(resource, identity, 'RP')) {
-        return null;
-      }
+    const { resourceFiles, resourceReports, resourceReviewEvents } =
+      await getCollections();
 
-      const [created] = await transaction
-        .insert(resourceReports)
-        .values({
-          resourceId,
-          reporterUserId: identity.kind === 'user' ? identity.id : null,
-          reporterGuestId: identity.kind === 'guest' ? identity.id : null,
-          reason,
-          notes,
-        })
-        .returning({
-          id: resourceReports.id,
-          createdAt: resourceReports.createdAt,
-        });
-      await transaction.insert(resourceReviewEvents).values({
-        resourceId,
-        actorId: identity.kind === 'user' ? identity.id : null,
-        eventType: 'REPORTED',
-        resourceVersion: resource.currentVersion,
-        comment: `${reason}: ${notes}`,
-      });
-      return created;
+    const resource = await resourceFiles.findOne({ id: resourceId });
+    if (!resource || !canPerformResourceOperation(resource, identity, 'RP')) {
+      return response({ error: 'Resource not found.' }, 404);
+    }
+
+    const reportId = randomUUID();
+    const createdAt = new Date();
+    await resourceReports.insertOne({
+      id: reportId,
+      resourceId,
+      reporterUserId: identity.kind === 'user' ? identity.id : null,
+      reporterGuestId: identity.kind === 'guest' ? identity.id : null,
+      reason,
+      notes,
+      status: 'OPEN',
+      resolvedById: null,
+      resolvedAt: null,
+      createdAt,
     });
-    return report
-      ? response(
-          {
-            id: report.id,
-            createdAt: report.createdAt.toISOString(),
-            created: true,
-          },
-          201,
-        )
-      : response({ error: 'Resource not found.' }, 404);
+
+    await resourceReviewEvents.insertOne({
+      id: randomUUID(),
+      resourceId,
+      assignmentId: null,
+      actorId: identity.kind === 'user' ? identity.id : null,
+      targetUserId: null,
+      eventType: 'REPORTED',
+      fromStatus: null,
+      toStatus: null,
+      resourceVersion: resource.currentVersion,
+      comment: `${reason}: ${notes}`,
+      createdAt,
+    });
+
+    return response(
+      {
+        id: reportId,
+        createdAt: createdAt.toISOString(),
+        created: true,
+      },
+      201,
+    );
   } catch (error) {
     console.error('Resource report creation failed.', error);
-    return response({ error: 'Report submission is temporarily unavailable.' }, 503);
+    return response(
+      { error: 'Report submission is temporarily unavailable.' },
+      503,
+    );
   }
 }

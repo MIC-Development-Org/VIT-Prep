@@ -1,12 +1,6 @@
-import { and, eq, or } from 'drizzle-orm';
+import { randomUUID } from 'node:crypto';
 import { NextResponse } from 'next/server';
-import { getDb } from '@/db/client';
-import {
-  resourceFiles,
-  resourceReviewAssignments,
-  resourceReviewEvents,
-  resourceFileVersions,
-} from '@/db/schema';
+import { getCollections } from '@/db/client';
 import { resolveRequesterIdentity } from '@/lib/requester-identity';
 import { canPerformResourceOperation } from '@/lib/resource-access';
 import { isResourceId } from '@/lib/resource-url';
@@ -155,11 +149,8 @@ export async function POST(request: Request, context: RouteContext) {
 
   let current;
   try {
-    [current] = await getDb()
-      .select()
-      .from(resourceFiles)
-      .where(eq(resourceFiles.id, resourceId))
-      .limit(1);
+    const { resourceFiles } = await getCollections();
+    current = await resourceFiles.findOne({ id: resourceId });
   } catch (error) {
     console.error('Resource replacement lookup failed.', error);
     return response({ error: 'File replacement is temporarily unavailable.' }, 503);
@@ -198,88 +189,93 @@ export async function POST(request: Request, context: RouteContext) {
   }
 
   try {
-    const replaced = await getDb().transaction(async (transaction) => {
-      const [locked] = await transaction
-        .select()
-        .from(resourceFiles)
-        .where(eq(resourceFiles.id, resourceId))
-        .for('update')
-        .limit(1);
-      if (
-        !locked ||
-        locked.currentVersion !== current.currentVersion ||
-        !canPerformResourceOperation(locked, identity, 'RF')
-      ) {
-        return false;
-      }
+    const {
+      resourceFiles,
+      resourceFileVersions,
+      resourceReviewAssignments,
+      resourceReviewEvents,
+    } = await getCollections();
 
-      await transaction.insert(resourceFileVersions).values({
-        resourceId,
-        version: locked.currentVersion,
-        objectKey: locked.objectKey,
-        contentType: locked.contentType,
-        contentLength: locked.contentLength,
-        createdBy: identity.id,
-      });
-      await transaction
-        .update(resourceFiles)
-        .set({
+    const updated = await resourceFiles.findOneAndUpdate(
+      { id: resourceId, currentVersion: current.currentVersion },
+      {
+        $set: {
           objectKey: uploadedObjectKey,
           contentType: file.type,
           contentLength: file.size,
-          currentVersion: locked.currentVersion + 1,
-        })
-        .where(eq(resourceFiles.id, resourceId));
-      const staleAssignments = await transaction
-        .select({
-          id: resourceReviewAssignments.id,
-          reviewerId: resourceReviewAssignments.reviewerId,
-        })
-        .from(resourceReviewAssignments)
-        .where(
-          and(
-            eq(resourceReviewAssignments.resourceId, resourceId),
-            or(
-              eq(resourceReviewAssignments.assignmentStatus, 'ACTIVE'),
-              eq(resourceReviewAssignments.invitationStatus, 'PENDING'),
-              eq(resourceReviewAssignments.invitationStatus, 'REQUESTED'),
-            ),
-          ),
-        );
-      for (const assignment of staleAssignments) {
-        await transaction
-          .update(resourceReviewAssignments)
-          .set({
-            assignmentStatus: 'REVOKED',
-            invitationStatus: 'REVOKED',
-            closedAt: new Date(),
-          })
-          .where(eq(resourceReviewAssignments.id, assignment.id));
-        await transaction.insert(resourceReviewEvents).values({
-          resourceId,
-          actorId: identity.id,
-          assignmentId: assignment.id,
-          targetUserId: assignment.reviewerId,
-          eventType: 'REVOKED',
-          fromStatus: locked.status,
-          toStatus: locked.status,
-          resourceVersion: locked.currentVersion,
-        });
-      }
-      await transaction.insert(resourceReviewEvents).values({
-        resourceId,
-        actorId: identity.id,
-        eventType: 'FILE_REPLACED',
-        fromStatus: locked.status,
-        toStatus: locked.status,
-        resourceVersion: locked.currentVersion + 1,
-      });
-      return true;
-    });
-    if (!replaced) {
+        },
+        $inc: { currentVersion: 1 },
+      },
+      { returnDocument: 'before' },
+    );
+
+    if (!updated || !canPerformResourceOperation(updated, identity, 'RF')) {
       await deleteObject(uploadedObjectKey);
       return response({ error: 'Resource changed during replacement.' }, 409);
     }
+
+    await resourceFileVersions.insertOne({
+      id: randomUUID(),
+      resourceId,
+      version: updated.currentVersion,
+      objectKey: updated.objectKey,
+      contentType: updated.contentType,
+      contentLength: updated.contentLength,
+      createdBy: identity.id,
+      createdAt: new Date(),
+    });
+
+    const staleAssignments = await resourceReviewAssignments
+      .find({
+        resourceId,
+        $or: [
+          { assignmentStatus: 'ACTIVE' },
+          { invitationStatus: 'PENDING' },
+          { invitationStatus: 'REQUESTED' },
+        ],
+      })
+      .toArray();
+
+    for (const assignment of staleAssignments) {
+      await resourceReviewAssignments.updateOne(
+        { id: assignment.id },
+        {
+          $set: {
+            assignmentStatus: 'REVOKED',
+            invitationStatus: 'REVOKED',
+            closedAt: new Date(),
+          },
+        },
+      );
+      await resourceReviewEvents.insertOne({
+        id: randomUUID(),
+        resourceId,
+        actorId: identity.id,
+        assignmentId: assignment.id,
+        targetUserId: assignment.reviewerId,
+        eventType: 'REVOKED',
+        fromStatus: updated.status,
+        toStatus: updated.status,
+        resourceVersion: updated.currentVersion,
+        comment: null,
+        createdAt: new Date(),
+      });
+    }
+
+    await resourceReviewEvents.insertOne({
+      id: randomUUID(),
+      resourceId,
+      assignmentId: null,
+      actorId: identity.id,
+      targetUserId: null,
+      eventType: 'FILE_REPLACED',
+      fromStatus: updated.status,
+      toStatus: updated.status,
+      resourceVersion: updated.currentVersion + 1,
+      comment: null,
+      createdAt: new Date(),
+    });
+
     return response({ replaced: true, version: current.currentVersion + 1 }, 200);
   } catch (error) {
     await deleteObject(uploadedObjectKey).catch((cleanupError) => {

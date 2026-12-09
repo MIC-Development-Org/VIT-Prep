@@ -1,11 +1,5 @@
-import { desc, eq, inArray } from 'drizzle-orm';
 import { connection, NextResponse } from 'next/server';
-import { getDb } from '@/db/client';
-import {
-  resourceCatalog,
-  resourceReviewEvents,
-  users,
-} from '@/db/schema';
+import { getCanonicalUserId, getCollections } from '@/db/client';
 import { resolveRequesterIdentity } from '@/lib/requester-identity';
 
 function response(body: unknown, status = 200) {
@@ -30,44 +24,41 @@ export async function GET(request: Request) {
       return response({ error: 'Moderation permission required.' }, 403);
     }
 
-    const events = await getDb()
-      .select({
-        id: resourceReviewEvents.id,
-        resourceId: resourceReviewEvents.resourceId,
-        actorId: resourceReviewEvents.actorId,
-        eventType: resourceReviewEvents.eventType,
-        comment: resourceReviewEvents.comment,
-        createdAt: resourceReviewEvents.createdAt,
-        resourceTitle: resourceCatalog.title,
-      })
-      .from(resourceReviewEvents)
-      .innerJoin(
-        resourceCatalog,
-        eq(resourceReviewEvents.resourceId, resourceCatalog.resourceId),
-      )
-      .orderBy(desc(resourceReviewEvents.createdAt))
-      .limit(200);
-    const actorIds = [
-      ...new Set(
-        events.flatMap((event) => (event.actorId ? [event.actorId] : [])),
-      ),
-    ];
-    const actors =
-      actorIds.length > 0
-        ? await getDb()
-            .select({ id: users.id, name: users.name, email: users.email })
-            .from(users)
-            .where(inArray(users.id, actorIds))
-        : [];
+    const { resourceReviewEvents, resourceCatalog, users } =
+      await getCollections();
+
+    const events = await resourceReviewEvents
+      .find({})
+      .sort({ createdAt: -1 })
+      .limit(200)
+      .toArray();
+
+    const resourceIds = [...new Set(events.map((e) => e.resourceId))];
+    const [catalogRows, userRows] = await Promise.all([
+      resourceIds.length > 0
+        ? resourceCatalog
+            .find({ resourceId: { $in: resourceIds } })
+            .toArray()
+        : [],
+      events.some((e) => e.actorId)
+        ? users
+            .find({}, { projection: { _id: 1, id: 1, name: 1, email: 1 } })
+            .toArray()
+        : [],
+    ]);
+
+    const titlesByResource = new Map(
+      catalogRows.map((c) => [c.resourceId, c.title]),
+    );
     const actorNames = new Map(
-      actors.map((actor) => [actor.id, actor.name || actor.email]),
+      userRows.map((u) => [getCanonicalUserId(u), u.name || u.email]),
     );
 
     return response(
       events.map((event) => ({
         id: event.id,
         resourceId: event.resourceId,
-        resourceTitle: event.resourceTitle,
+        resourceTitle: titlesByResource.get(event.resourceId) ?? 'Resource',
         action: event.eventType,
         moderatorName: event.actorId
           ? actorNames.get(event.actorId) ?? 'Former account'
@@ -78,6 +69,9 @@ export async function GET(request: Request) {
     );
   } catch (error) {
     console.error('Moderation event lookup failed.', error);
-    return response({ error: 'Moderation history is temporarily unavailable.' }, 503);
+    return response(
+      { error: 'Moderation history is temporarily unavailable.' },
+      503,
+    );
   }
 }

@@ -1,9 +1,13 @@
-import { DrizzleAdapter } from '@auth/drizzle-adapter';
-import { sql } from 'drizzle-orm';
+import { MongoDBAdapter } from '@auth/mongodb-adapter';
 import NextAuth from 'next-auth';
 import Google from 'next-auth/providers/google';
-import { getDb } from '@/db/client';
-import { accounts, sessions, users, verificationTokens } from '@/db/schema';
+import {
+  escapeRegex,
+  getCanonicalUserId,
+  getCollections,
+  getMongoClient,
+} from '@/db/client';
+import { resolveRoleForEmail } from '@/lib/role-assignment';
 
 function isInstitutionalEmail(email: unknown): email is string {
   if (typeof email !== 'string') return false;
@@ -15,17 +19,15 @@ function isInstitutionalEmail(email: unknown): email is string {
 }
 
 export const { handlers, auth, signIn, signOut } = NextAuth(() => ({
-  adapter: DrizzleAdapter(getDb(), {
-    usersTable: users,
-    accountsTable: accounts,
-    sessionsTable: sessions,
-    verificationTokensTable: verificationTokens,
+  adapter: MongoDBAdapter(getMongoClient(), {
+    databaseName: process.env.MONGODB_DB?.trim() || 'vitprep',
   }),
   secret: process.env.AUTH_SECRET,
   session: { strategy: 'database' },
   providers: [
     Google({
       profile(profile) {
+        const now = new Date();
         return {
           id: profile.sub,
           name:
@@ -34,7 +36,13 @@ export const { handlers, auth, signIn, signOut } = NextAuth(() => ({
               : profile.email,
           email: profile.email,
           image: profile.picture,
-          emailVerified: profile.email_verified ? new Date() : null,
+          emailVerified: profile.email_verified ? now : null,
+          role: resolveRoleForEmail(profile.email),
+          reputation: 0,
+          isVerified: false,
+          disabled: false,
+          createdAt: now,
+          updatedAt: now,
         };
       },
     }),
@@ -44,18 +52,36 @@ export const { handlers, auth, signIn, signOut } = NextAuth(() => ({
       const emailAllowed =
         account?.provider === 'google' &&
         profile?.email_verified === true &&
-        isInstitutionalEmail(profile.email)
+        isInstitutionalEmail(profile.email);
       if (!emailAllowed || typeof profile.email !== 'string') return false;
 
-      const [existingUser] = await getDb()
-        .select({ disabled: users.disabled })
-        .from(users)
-        .where(
-          sql`lower(${users.email}) = ${profile.email.trim().toLowerCase()}`,
-        )
-        .limit(1);
+      const normalizedEmail = profile.email.trim().toLowerCase();
+      const { users } = await getCollections();
+      const existingUser = await users.findOne(
+        { email: { $regex: `^${escapeRegex(normalizedEmail)}$`, $options: 'i' } },
+        { projection: { _id: 1, id: 1, role: 1, disabled: 1 } },
+      );
 
-      return !existingUser?.disabled;
+      if (existingUser?.disabled) return false;
+
+      const expectedRole = resolveRoleForEmail(profile.email);
+      if (existingUser) {
+        const canonicalId = getCanonicalUserId(existingUser);
+        if (existingUser.role !== expectedRole || !existingUser.id) {
+          await users.updateOne(
+            { _id: existingUser._id },
+            {
+              $set: {
+                id: canonicalId,
+                role: expectedRole,
+                updatedAt: new Date(),
+              },
+            },
+          );
+        }
+      }
+
+      return true;
     },
     async session({ session, user }) {
       if (session.user) {

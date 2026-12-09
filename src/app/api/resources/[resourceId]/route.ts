@@ -1,12 +1,6 @@
-import { and, desc, eq, inArray, or } from 'drizzle-orm';
+import { randomUUID } from 'node:crypto';
 import { NextResponse } from 'next/server';
-import { getDb } from '@/db/client';
-import {
-  resourceCatalog,
-  resourceFiles,
-  resourceReviewAssignments,
-  resourceReviewEvents,
-} from '@/db/schema';
+import { getCollections } from '@/db/client';
 import { resolveRequesterIdentity } from '@/lib/requester-identity';
 import {
   canPerformResourceOperation,
@@ -124,208 +118,190 @@ export async function POST(request: Request, context: RouteContext) {
   }
 
   try {
-    const result = await getDb().transaction(async (transaction) => {
-      const [resource] = await transaction
-        .select()
-        .from(resourceFiles)
-        .where(eq(resourceFiles.id, resourceId))
-        .for('update')
-        .limit(1);
-      if (!resource) return { error: 'Resource not found.', status: 404 };
+    const { resourceFiles, resourceReviewAssignments, resourceReviewEvents } =
+      await getCollections();
 
-      const [assignment] = await transaction
-        .select({
-          id: resourceReviewAssignments.id,
-          reviewerId: resourceReviewAssignments.reviewerId,
-          resourceVersion: resourceReviewAssignments.resourceVersion,
-        })
-        .from(resourceReviewAssignments)
-        .where(
-          and(
-            eq(resourceReviewAssignments.resourceId, resourceId),
-            eq(resourceReviewAssignments.assignmentStatus, 'ACTIVE'),
-          ),
-        )
-        .limit(1);
-      const hasActiveAssignment = Boolean(assignment);
-      const activeReviewer =
-        assignment?.reviewerId === identity.id &&
-        assignment.resourceVersion === resource.currentVersion;
-      let hasWithdrawalRequest = false;
+    const resource = await resourceFiles.findOne({ id: resourceId });
+    if (!resource) return response({ error: 'Resource not found.' }, 404);
 
-      if (action === 'withdraw' && resource.status === 'PND') {
-        if (
-          resource.uploaderId !== identity.id ||
-          !canPerformResourceOperation(resource, identity, 'WD', {
-            hasActiveAssignment,
-          })
-        ) {
-          if (resource.uploaderId === identity.id && hasActiveAssignment) {
-            await transaction.insert(resourceReviewEvents).values({
-              resourceId,
-              actorId: identity.id,
-              eventType: 'WITHDRAWAL_REQUESTED',
-              fromStatus: resource.status,
-              toStatus: resource.status,
-              resourceVersion: resource.currentVersion,
-            });
-            return { status: 202, value: { requested: true } };
-          }
-          return { error: 'Resource transition is not permitted.', status: 403 };
-        }
-      }
+    const assignment = await resourceReviewAssignments.findOne({
+      resourceId,
+      assignmentStatus: 'ACTIVE',
+    });
+    const hasActiveAssignment = Boolean(assignment);
+    const activeReviewer =
+      assignment?.reviewerId === identity.id &&
+      assignment.resourceVersion === resource.currentVersion;
+    let hasWithdrawalRequest = false;
 
-      if (action === 'approve-withdrawal') {
-        const [requestEvent] = await transaction
-          .select({
-            id: resourceReviewEvents.id,
-            eventType: resourceReviewEvents.eventType,
-          })
-          .from(resourceReviewEvents)
-          .where(
-            and(
-              eq(resourceReviewEvents.resourceId, resourceId),
-              inArray(resourceReviewEvents.eventType, [
-                'WITHDRAWAL_REQUESTED',
-                'SUBMITTED',
-                'RESTORED',
-                'WITHDRAWN',
-              ]),
-            ),
-          )
-          .orderBy(desc(resourceReviewEvents.createdAt))
-          .limit(1);
-        if (
-          requestEvent?.eventType !== 'WITHDRAWAL_REQUESTED' ||
-          !['moderator', 'admin'].includes(identity.role) ||
-          resource.uploaderId === identity.id
-        ) {
-          return { error: 'Resource transition is not permitted.', status: 403 };
-        }
-        hasWithdrawalRequest = true;
-      }
-
-      if (action === 'restore') {
-        const restoredStatus: ResourceStatus | null =
-          resource.status === 'WDR'
-            ? 'DFT'
-            : resource.status === 'ARC'
-              ? 'APR'
-              : null;
-        if (
-          !restoredStatus ||
-          !canTransitionResource(resource, identity, restoredStatus, {
-            hasActiveAssignment,
-            activeReviewer,
-          })
-        ) {
-          return { error: 'Resource transition is not permitted.', status: 403 };
-        }
-
-        const visibility = restoredStatus === 'APR' ? 'PUB' : 'UNP';
-        await transaction
-          .update(resourceFiles)
-          .set({ status: restoredStatus, visibility, deletedAt: null })
-          .where(eq(resourceFiles.id, resourceId));
-        await transaction.insert(resourceReviewEvents).values({
-          resourceId,
-          actorId: identity.id,
-          eventType: EVENT_TYPE.restore,
-          fromStatus: resource.status,
-          toStatus: restoredStatus,
-          resourceVersion: resource.currentVersion,
-          comment,
-        });
-        return { status: 200, value: { id: resourceId, status: restoredStatus } };
-      }
-
-      const nextStatus = NEXT_STATUS[action];
+    if (action === 'withdraw' && resource.status === 'PND') {
       if (
-        !nextStatus ||
-        !canTransitionResource(resource, identity, nextStatus, {
+        resource.uploaderId !== identity.id ||
+        !canPerformResourceOperation(resource, identity, 'WD', {
           hasActiveAssignment,
-          activeReviewer,
-          hasWithdrawalRequest,
         })
       ) {
-        return { error: 'Resource transition is not permitted.', status: 403 };
+        if (resource.uploaderId === identity.id && hasActiveAssignment) {
+          await resourceReviewEvents.insertOne({
+            id: randomUUID(),
+            resourceId,
+            assignmentId: null,
+            actorId: identity.id,
+            targetUserId: null,
+            eventType: 'WITHDRAWAL_REQUESTED',
+            fromStatus: resource.status,
+            toStatus: resource.status,
+            resourceVersion: resource.currentVersion,
+            comment: null,
+            createdAt: new Date(),
+          });
+          return response({ requested: true }, 202);
+        }
+        return response({ error: 'Resource transition is not permitted.' }, 403);
+      }
+    }
+
+    if (action === 'approve-withdrawal') {
+      const [requestEvent] = await resourceReviewEvents
+        .find({
+          resourceId,
+          eventType: {
+            $in: ['WITHDRAWAL_REQUESTED', 'SUBMITTED', 'RESTORED', 'WITHDRAWN'],
+          },
+        })
+        .sort({ createdAt: -1 })
+        .limit(1)
+        .toArray();
+      if (
+        requestEvent?.eventType !== 'WITHDRAWAL_REQUESTED' ||
+        !['moderator', 'admin'].includes(identity.role) ||
+        resource.uploaderId === identity.id
+      ) {
+        return response({ error: 'Resource transition is not permitted.' }, 403);
+      }
+      hasWithdrawalRequest = true;
+    }
+
+    if (action === 'restore') {
+      const restoredStatus: ResourceStatus | null =
+        resource.status === 'WDR'
+          ? 'DFT'
+          : resource.status === 'ARC'
+            ? 'APR'
+            : null;
+      if (
+        !restoredStatus ||
+        !canTransitionResource(resource, identity, restoredStatus, {
+          hasActiveAssignment,
+          activeReviewer,
+        })
+      ) {
+        return response({ error: 'Resource transition is not permitted.' }, 403);
       }
 
-      const visibility =
-        nextStatus === 'APR' || nextStatus === 'ARC' ? 'PUB' : 'UNP';
-      await transaction
-        .update(resourceFiles)
-        .set({
+      const visibility = restoredStatus === 'APR' ? 'PUB' : 'UNP';
+      await resourceFiles.updateOne(
+        { id: resourceId },
+        { $set: { status: restoredStatus, visibility, deletedAt: null } },
+      );
+      await resourceReviewEvents.insertOne({
+        id: randomUUID(),
+        resourceId,
+        assignmentId: null,
+        actorId: identity.id,
+        targetUserId: null,
+        eventType: EVENT_TYPE.restore,
+        fromStatus: resource.status,
+        toStatus: restoredStatus,
+        resourceVersion: resource.currentVersion,
+        comment,
+        createdAt: new Date(),
+      });
+      return response({ id: resourceId, status: restoredStatus }, 200);
+    }
+
+    const nextStatus = NEXT_STATUS[action];
+    if (
+      !nextStatus ||
+      !canTransitionResource(resource, identity, nextStatus, {
+        hasActiveAssignment,
+        activeReviewer,
+        hasWithdrawalRequest,
+      })
+    ) {
+      return response({ error: 'Resource transition is not permitted.' }, 403);
+    }
+
+    const visibility =
+      nextStatus === 'APR' || nextStatus === 'ARC' ? 'PUB' : 'UNP';
+    await resourceFiles.updateOne(
+      { id: resourceId },
+      {
+        $set: {
           status: nextStatus,
           visibility,
           ...(nextStatus === 'DEL' ? { deletedAt: new Date() } : {}),
-        })
-        .where(eq(resourceFiles.id, resourceId));
+        },
+      },
+    );
 
-      if (resource.status === 'PND' && nextStatus !== 'PND') {
-        const outstandingAssignments = await transaction
-          .select({
-            id: resourceReviewAssignments.id,
-            reviewerId: resourceReviewAssignments.reviewerId,
-            assignmentStatus: resourceReviewAssignments.assignmentStatus,
-            invitationStatus: resourceReviewAssignments.invitationStatus,
-          })
-          .from(resourceReviewAssignments)
-          .where(
-            and(
-              eq(resourceReviewAssignments.resourceId, resourceId),
-              or(
-                eq(resourceReviewAssignments.assignmentStatus, 'ACTIVE'),
-                eq(resourceReviewAssignments.invitationStatus, 'PENDING'),
-                eq(resourceReviewAssignments.invitationStatus, 'REQUESTED'),
-              ),
-            ),
-          );
-        for (const outstanding of outstandingAssignments) {
-          const awaitingResponse = ['PENDING', 'REQUESTED'].includes(
-            outstanding.invitationStatus,
-          );
-          await transaction
-            .update(resourceReviewAssignments)
-            .set({
+    if (resource.status === 'PND' && nextStatus !== 'PND') {
+      const outstandingAssignments = await resourceReviewAssignments
+        .find({
+          resourceId,
+          $or: [
+            { assignmentStatus: 'ACTIVE' },
+            { invitationStatus: 'PENDING' },
+            { invitationStatus: 'REQUESTED' },
+          ],
+        })
+        .toArray();
+      for (const outstanding of outstandingAssignments) {
+        const awaitingResponse = ['PENDING', 'REQUESTED'].includes(
+          outstanding.invitationStatus,
+        );
+        await resourceReviewAssignments.updateOne(
+          { id: outstanding.id },
+          {
+            $set: {
               assignmentStatus: awaitingResponse ? 'REVOKED' : 'CLOSED',
-              ...(awaitingResponse
-                ? { invitationStatus: 'REVOKED' }
-                : {}),
+              ...(awaitingResponse ? { invitationStatus: 'REVOKED' } : {}),
               closedAt: new Date(),
-            })
-            .where(eq(resourceReviewAssignments.id, outstanding.id));
-          if (awaitingResponse) {
-            await transaction.insert(resourceReviewEvents).values({
-              resourceId,
-              assignmentId: outstanding.id,
-              actorId: identity.id,
-              targetUserId: outstanding.reviewerId,
-              eventType: 'REVOKED',
-              fromStatus: resource.status,
-              toStatus: nextStatus,
-              resourceVersion: resource.currentVersion,
-            });
-          }
+            },
+          },
+        );
+        if (awaitingResponse) {
+          await resourceReviewEvents.insertOne({
+            id: randomUUID(),
+            resourceId,
+            assignmentId: outstanding.id,
+            actorId: identity.id,
+            targetUserId: outstanding.reviewerId,
+            eventType: 'REVOKED',
+            fromStatus: resource.status,
+            toStatus: nextStatus,
+            resourceVersion: resource.currentVersion,
+            comment: null,
+            createdAt: new Date(),
+          });
         }
       }
+    }
 
-      await transaction.insert(resourceReviewEvents).values({
-        resourceId,
-        assignmentId: assignment?.id,
-        actorId: identity.id,
-        eventType: EVENT_TYPE[action],
-        fromStatus: resource.status,
-        toStatus: nextStatus,
-        resourceVersion: resource.currentVersion,
-        comment,
-      });
-      return { status: 200, value: { id: resourceId, status: nextStatus } };
+    await resourceReviewEvents.insertOne({
+      id: randomUUID(),
+      resourceId,
+      assignmentId: assignment?.id ?? null,
+      actorId: identity.id,
+      targetUserId: null,
+      eventType: EVENT_TYPE[action],
+      fromStatus: resource.status,
+      toStatus: nextStatus,
+      resourceVersion: resource.currentVersion,
+      comment,
+      createdAt: new Date(),
     });
-
-    return result.error
-      ? response({ error: result.error }, result.status)
-      : response(result.value, result.status);
+    return response({ id: resourceId, status: nextStatus }, 200);
   } catch (error) {
     console.error('Resource transition failed.', error);
     return response({ error: 'Resource transition is temporarily unavailable.' }, 503);
@@ -412,35 +388,32 @@ export async function PATCH(request: Request, context: RouteContext) {
   }
 
   try {
-    const result = await getDb().transaction(async (transaction) => {
-      const [resource] = await transaction
-        .select()
-        .from(resourceFiles)
-        .where(eq(resourceFiles.id, resourceId))
-        .for('update')
-        .limit(1);
-      if (
-        !resource ||
-        !canPerformResourceOperation(resource, identity, 'ED')
-      ) {
-        return false;
-      }
+    const { resourceFiles, resourceCatalog, resourceReviewEvents } =
+      await getCollections();
 
-      await transaction
-        .update(resourceCatalog)
-        .set(catalogChanges)
-        .where(eq(resourceCatalog.resourceId, resourceId));
-      await transaction.insert(resourceReviewEvents).values({
-        resourceId,
-        actorId: identity.id,
-        eventType: 'METADATA_EDITED',
-        resourceVersion: resource.currentVersion,
-      });
-      return true;
+    const resource = await resourceFiles.findOne({ id: resourceId });
+    if (!resource || !canPerformResourceOperation(resource, identity, 'ED')) {
+      return response(
+        { error: 'Resource not found or editing is not permitted.' },
+        404,
+      );
+    }
+
+    await resourceCatalog.updateOne({ resourceId }, { $set: catalogChanges });
+    await resourceReviewEvents.insertOne({
+      id: randomUUID(),
+      resourceId,
+      assignmentId: null,
+      actorId: identity.id,
+      targetUserId: null,
+      eventType: 'METADATA_EDITED',
+      fromStatus: null,
+      toStatus: null,
+      resourceVersion: resource.currentVersion,
+      comment: null,
+      createdAt: new Date(),
     });
-    return result
-      ? response({ id: resourceId, updated: true }, 200)
-      : response({ error: 'Resource not found or editing is not permitted.' }, 404);
+    return response({ id: resourceId, updated: true }, 200);
   } catch (error) {
     console.error('Resource metadata update failed.', error);
     return response({ error: 'Resource update is temporarily unavailable.' }, 503);

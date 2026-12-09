@@ -1,13 +1,5 @@
-import { and, desc, eq, inArray, isNull, ne } from 'drizzle-orm';
 import { connection, NextResponse } from 'next/server';
-import { getDb } from '@/db/client';
-import {
-  resourceCatalog,
-  resourceFiles,
-  resourceReviewAssignments,
-  resourceReviewEvents,
-  users,
-} from '@/db/schema';
+import { getCanonicalUserId, getCollections } from '@/db/client';
 import { resolveRequesterIdentity } from '@/lib/requester-identity';
 import {
   canPerformResourceOperation,
@@ -69,109 +61,77 @@ export async function GET(request: Request) {
       );
     }
 
-    const records = await getDb()
-      .select({
-        id: resourceFiles.id,
-        uploaderId: resourceFiles.uploaderId,
-        contentType: resourceFiles.contentType,
-        contentLength: resourceFiles.contentLength,
-        status: resourceFiles.status,
-        visibility: resourceFiles.visibility,
-        deletedAt: resourceFiles.deletedAt,
-        currentVersion: resourceFiles.currentVersion,
-        createdAt: resourceFiles.createdAt,
-        title: resourceCatalog.title,
-        description: resourceCatalog.description,
-        subjectId: resourceCatalog.subjectId,
-        subjectCode: resourceCatalog.subjectCode,
-        subjectName: resourceCatalog.subjectName,
-        moduleNumber: resourceCatalog.moduleNumber,
-        resourceType: resourceCatalog.resourceType,
-        academicYear: resourceCatalog.academicYear,
-        slot: resourceCatalog.slot,
-        uploaderName: users.name,
-        uploaderEmail: users.email,
-      })
-      .from(resourceFiles)
-      .innerJoin(
-        resourceCatalog,
-        eq(resourceCatalog.resourceId, resourceFiles.id),
-      )
-      .innerJoin(users, eq(users.id, resourceFiles.uploaderId))
-      .where(and(isNull(resourceFiles.deletedAt), ne(resourceFiles.status, 'DEL')))
-      .orderBy(desc(resourceFiles.createdAt));
+    const {
+      resourceFiles,
+      resourceCatalog,
+      resourceReviewAssignments,
+      resourceReviewEvents,
+      users,
+    } = await getCollections();
 
-    if (records.length === 0) {
+    const files = await resourceFiles
+      .find({ deletedAt: null, status: { $ne: 'DEL' } })
+      .sort({ createdAt: -1 })
+      .toArray();
+
+    if (files.length === 0) {
       return NextResponse.json([], { headers });
     }
-    const assignments = await getDb()
-      .select({
-        resourceId: resourceReviewAssignments.resourceId,
-        reviewerId: resourceReviewAssignments.reviewerId,
-        resourceVersion: resourceReviewAssignments.resourceVersion,
-        reviewerName: users.name,
-      })
-      .from(resourceReviewAssignments)
-      .innerJoin(users, eq(users.id, resourceReviewAssignments.reviewerId))
-      .where(
-        and(
-          inArray(
-            resourceReviewAssignments.resourceId,
-            records.map((record) => record.id),
-          ),
-          eq(resourceReviewAssignments.assignmentStatus, 'ACTIVE'),
-        ),
-      );
-    const activeByResource = new Map(
-      assignments.map((assignment) => [assignment.resourceId, assignment]),
+
+    const resourceIds = files.map((f) => f.id);
+    const [catalogs, assignments, reviewerRequests, feedbackEvents, userRows] =
+      await Promise.all([
+        resourceCatalog.find({ resourceId: { $in: resourceIds } }).toArray(),
+        resourceReviewAssignments
+          .find({
+            resourceId: { $in: resourceIds },
+            assignmentStatus: 'ACTIVE',
+          })
+          .toArray(),
+        resourceReviewAssignments
+          .find({
+            resourceId: { $in: resourceIds },
+            source: 'OWNER_REQUEST',
+            invitationStatus: 'REQUESTED',
+            assignmentStatus: 'CLOSED',
+          })
+          .toArray(),
+        resourceReviewEvents
+          .find({
+            resourceId: { $in: resourceIds },
+            eventType: { $in: ['REJECTED', 'CHANGES_REQUESTED', 'FLAGGED'] },
+          })
+          .sort({ createdAt: -1 })
+          .toArray(),
+        users
+          .find({}, { projection: { _id: 1, id: 1, name: 1, email: 1 } })
+          .toArray(),
+      ]);
+
+    const catalogByResource = new Map(catalogs.map((c) => [c.resourceId, c]));
+    const userById = new Map(
+      userRows.map((u) => [getCanonicalUserId(u), u]),
     );
-    const reviewerRequests = await getDb()
-      .select({
-        id: resourceReviewAssignments.id,
-        resourceId: resourceReviewAssignments.resourceId,
-        reviewerName: users.name,
-        reviewerEmail: users.email,
-      })
-      .from(resourceReviewAssignments)
-      .innerJoin(users, eq(users.id, resourceReviewAssignments.reviewerId))
-      .where(
-        and(
-          inArray(
-            resourceReviewAssignments.resourceId,
-            records.map((record) => record.id),
-          ),
-          eq(resourceReviewAssignments.source, 'OWNER_REQUEST'),
-          eq(resourceReviewAssignments.invitationStatus, 'REQUESTED'),
-          eq(resourceReviewAssignments.assignmentStatus, 'CLOSED'),
-        ),
-      );
-    const requestByResource = new Map(
-      reviewerRequests.map((reviewRequest) => [
-        reviewRequest.resourceId,
-        reviewRequest,
+    const activeByResource = new Map(
+      assignments.map((a) => [
+        a.resourceId,
+        {
+          ...a,
+          reviewerName: userById.get(a.reviewerId)?.name ?? null,
+        },
       ]),
     );
-    const feedbackEvents = await getDb()
-      .select({
-        resourceId: resourceReviewEvents.resourceId,
-        eventType: resourceReviewEvents.eventType,
-        comment: resourceReviewEvents.comment,
-      })
-      .from(resourceReviewEvents)
-      .where(
-        and(
-          inArray(
-            resourceReviewEvents.resourceId,
-            records.map((record) => record.id),
-          ),
-          inArray(resourceReviewEvents.eventType, [
-            'REJECTED',
-            'CHANGES_REQUESTED',
-            'FLAGGED',
-          ]),
-        ),
-      )
-      .orderBy(desc(resourceReviewEvents.createdAt));
+    const requestByResource = new Map(
+      reviewerRequests.map((r) => [
+        r.resourceId,
+        {
+          id: r.id,
+          resourceId: r.resourceId,
+          reviewerName: userById.get(r.reviewerId)?.name ?? null,
+          reviewerEmail: userById.get(r.reviewerId)?.email ?? null,
+        },
+      ]),
+    );
     const feedbackByResource = new Map<string, string>();
     for (const event of feedbackEvents) {
       if (event.comment && !feedbackByResource.has(event.resourceId)) {
@@ -180,13 +140,17 @@ export async function GET(request: Request) {
     }
 
     const resources: Resource[] = [];
-    for (const record of records) {
+    for (const record of files) {
+      const catalog = catalogByResource.get(record.id);
+      const uploader = userById.get(record.uploaderId);
+      if (!catalog || !uploader) continue;
+
       const fileFormat = FILE_FORMATS[record.contentType];
-      const status = RESOURCE_STATUSES.has(record.status as ResourceStatus)
-        ? (record.status as ResourceStatus)
+      const status = RESOURCE_STATUSES.has(record.status)
+        ? record.status
         : null;
       const resourceType = RESOURCE_TYPES.find(
-        (candidate) => candidate === record.resourceType,
+        (candidate) => candidate === catalog.resourceType,
       );
       if (!fileFormat || !status || !resourceType) continue;
 
@@ -250,18 +214,18 @@ export async function GET(request: Request) {
 
       resources.push({
         id: record.id,
-        title: record.title,
-        description: record.description ?? '',
-        subjectId: record.subjectId,
-        subjectCode: record.subjectCode,
-        subjectName: record.subjectName,
-        moduleNumber: record.moduleNumber,
+        title: catalog.title,
+        description: catalog.description ?? '',
+        subjectId: catalog.subjectId,
+        subjectCode: catalog.subjectCode,
+        subjectName: catalog.subjectName,
+        moduleNumber: catalog.moduleNumber,
         resourceType,
-        academicYear: record.academicYear ?? undefined,
-        slot: record.slot ?? undefined,
-        uploaderName: record.uploaderName || record.uploaderEmail,
+        academicYear: catalog.academicYear ?? undefined,
+        slot: catalog.slot ?? undefined,
+        uploaderName: uploader.name || uploader.email,
         uploaderRegNo: '',
-        uploaderEmail: isMine || identity.kind === 'user' ? record.uploaderEmail : '',
+        uploaderEmail: isMine || identity.kind === 'user' ? uploader.email : '',
         createdAt: record.createdAt.toISOString(),
         fileFormat,
         fileSize: formatFileSize(record.contentLength),
@@ -271,9 +235,9 @@ export async function GET(request: Request) {
         isVerified: status === 'APR' || status === 'ARC',
         isMine,
         moderatorNotes:
-          (isMine ||
-            (identity.kind === 'user' &&
-              ['moderator', 'admin'].includes(identity.role)))
+          isMine ||
+          (identity.kind === 'user' &&
+            ['moderator', 'admin'].includes(identity.role))
             ? feedbackByResource.get(record.id)
             : undefined,
         canPreview,
@@ -288,7 +252,7 @@ export async function GET(request: Request) {
           ? reviewerRequest?.id
           : undefined,
         pendingReviewerRequestName: canManageReviewers
-          ? reviewerRequest?.reviewerName || reviewerRequest?.reviewerEmail
+          ? reviewerRequest?.reviewerName || reviewerRequest?.reviewerEmail || undefined
           : undefined,
         activeReviewerName: assignment?.reviewerName ?? undefined,
         currentVersion: record.currentVersion,

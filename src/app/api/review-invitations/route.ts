@@ -1,11 +1,5 @@
-import { and, eq, isNull } from 'drizzle-orm';
 import { connection, NextResponse } from 'next/server';
-import { getDb } from '@/db/client';
-import {
-  resourceCatalog,
-  resourceFiles,
-  resourceReviewAssignments,
-} from '@/db/schema';
+import { getCollections } from '@/db/client';
 import { resolveRequesterIdentity } from '@/lib/requester-identity';
 
 function response(body: unknown, status = 200) {
@@ -27,44 +21,54 @@ export async function GET(request: Request) {
       return response({ error: 'Authentication required.' }, 401);
     }
 
-    const invitations = await getDb()
-      .select({
-        id: resourceReviewAssignments.id,
-        resourceId: resourceFiles.id,
-        title: resourceCatalog.title,
-        subjectCode: resourceCatalog.subjectCode,
-        moduleNumber: resourceCatalog.moduleNumber,
-        invitedAt: resourceReviewAssignments.invitedAt,
-      })
-      .from(resourceReviewAssignments)
-      .innerJoin(
-        resourceFiles,
-        eq(resourceFiles.id, resourceReviewAssignments.resourceId),
-      )
-      .innerJoin(
-        resourceCatalog,
-        eq(resourceCatalog.resourceId, resourceFiles.id),
-      )
-      .where(
-        and(
-          eq(resourceReviewAssignments.reviewerId, identity.id),
-          eq(resourceReviewAssignments.invitationStatus, 'PENDING'),
-          eq(resourceReviewAssignments.assignmentStatus, 'CLOSED'),
-          eq(
-            resourceReviewAssignments.resourceVersion,
-            resourceFiles.currentVersion,
-          ),
-          eq(resourceFiles.status, 'PND'),
-          isNull(resourceFiles.deletedAt),
-        ),
-      );
+    const { resourceReviewAssignments, resourceFiles, resourceCatalog } =
+      await getCollections();
 
-    return response(
-      invitations.map((invitation) => ({
-        ...invitation,
-        invitedAt: invitation.invitedAt?.toISOString() ?? null,
-      })),
-    );
+    const assignments = await resourceReviewAssignments
+      .find({
+        reviewerId: identity.id,
+        invitationStatus: 'PENDING',
+        assignmentStatus: 'CLOSED',
+      })
+      .toArray();
+
+    const resourceIds = [...new Set(assignments.map((a) => a.resourceId))];
+    if (resourceIds.length === 0) {
+      return response([]);
+    }
+
+    const [files, catalogs] = await Promise.all([
+      resourceFiles
+        .find({
+          id: { $in: resourceIds },
+          status: 'PND',
+          deletedAt: null,
+        })
+        .toArray(),
+      resourceCatalog.find({ resourceId: { $in: resourceIds } }).toArray(),
+    ]);
+
+    const fileById = new Map(files.map((f) => [f.id, f]));
+    const catalogById = new Map(catalogs.map((c) => [c.resourceId, c]));
+
+    const invitations = assignments
+      .map((assignment) => {
+        const file = fileById.get(assignment.resourceId);
+        const catalog = catalogById.get(assignment.resourceId);
+        if (!file || !catalog) return null;
+        if (assignment.resourceVersion !== file.currentVersion) return null;
+        return {
+          id: assignment.id,
+          resourceId: file.id,
+          title: catalog.title,
+          subjectCode: catalog.subjectCode,
+          moduleNumber: catalog.moduleNumber,
+          invitedAt: assignment.invitedAt?.toISOString() ?? null,
+        };
+      })
+      .filter((item): item is NonNullable<typeof item> => item !== null);
+
+    return response(invitations);
   } catch (error) {
     console.error('Reviewer invitation lookup failed.', error);
     return response({ error: 'Invitations are temporarily unavailable.' }, 503);

@@ -1,9 +1,11 @@
 import 'server-only';
 
-import { eq } from 'drizzle-orm';
 import { auth } from '@/auth';
-import { getDb } from '@/db/client';
-import { users } from '@/db/schema';
+import {
+  getCanonicalUserId,
+  getCollections,
+  userIdFilter,
+} from '@/db/client';
 import { getGuestIdentity } from '@/lib/guest-identity';
 import {
   validateAuthenticatedUserIdentity,
@@ -15,13 +17,21 @@ export async function resolveRequesterIdentity(
 ): Promise<RequesterIdentity> {
   const session = await auth();
   if (session?.user?.id) {
-    const [user] = await getDb()
-      .select({ id: users.id, role: users.role, disabled: users.disabled })
-      .from(users)
-      .where(eq(users.id, session.user.id))
-      .limit(1);
+    const { users } = await getCollections();
+    const user = await users.findOne(userIdFilter(session.user.id), {
+      projection: { _id: 1, id: 1, role: 1, disabled: 1 },
+    });
 
-    return validateAuthenticatedUserIdentity(session.user.id, user);
+    return validateAuthenticatedUserIdentity(
+      session.user.id,
+      user
+        ? {
+            id: getCanonicalUserId(user),
+            role: user.role ?? 'student',
+            disabled: Boolean(user.disabled),
+          }
+        : undefined,
+    );
   }
 
   const guestId = await getGuestIdentity(request, process.env.AUTH_SECRET);
