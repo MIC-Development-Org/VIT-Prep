@@ -323,7 +323,11 @@ export function SubjectView({
                       </span>
                     )}
                     <span className="rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-semibold text-slate-500">
-                      {res.source === 'mock' ? 'Demo data' : 'S3 storage'}
+                      {res.source === 'mock'
+                        ? 'Demo data'
+                        : res.source === 'mongodb-dropbox'
+                          ? 'MongoDB + Dropbox'
+                          : 'MongoDB + B2'}
                     </span>
                   </div>
 
@@ -372,7 +376,13 @@ export function SubjectView({
                       onClick={() =>
                         isResourceId(res.id) &&
                         window.open(
-                          resourceDownloadPath(res.id, 'DW'),
+                          resourceDownloadPath(
+                            res.id,
+                            'DW',
+                            res.source === 'mongodb-dropbox'
+                              ? 'mongodb-dropbox'
+                              : 'mongodb-b2',
+                          ),
                           '_blank',
                           'noopener,noreferrer',
                         )

@@ -36,20 +36,28 @@ They do not load local environment files or access production services.
 For Wrangler local development, create `.dev.vars` from
 `.dev.vars.template` and supply development-only values yourself. The checked-in
 template contains placeholders, not usable credentials. The Worker fails
-closed until both B2 and application authorization settings are configured.
-Run `npm run dev` after configuring those local-only values and a development
-authorization endpoint. Never commit `.dev.vars`. With placeholders unchanged,
-the Worker returns a non-cacheable 503 and does not contact B2.
+closed until B2 credentials, `BACKEND_URL`, and application authorization
+settings are configured. The root `scripts/dev-all.sh` reads `BACKEND_URL` from
+the root `.env` and injects it into Wrangler; standalone `npm run dev` requires
+it in `.dev.vars`. Never commit `.dev.vars`. With placeholders unchanged, the
+Worker returns a non-cacheable 503 and does not contact B2.
 
 ## Configuration
 
-Edit the placeholders in `wrangler.toml` for:
+Configure these non-secret Worker bindings in `wrangler.toml`:
 
 - `B2_APPLICATION_KEY_ID`
 - `B2_ENDPOINT`
 - `BUCKET_NAME` — a single fixed private bucket name, never `$path` or `$host`
-- `VITPREP_AUTHORIZATION_URL` — the application endpoint described in
-  [architecture.md](./docs/architecture.md)
+
+`BACKEND_URL` is the HTTPS origin of the application, reachable by the Worker.
+The Worker appends `/api/internal/worker/authorize`. The root runner reads it
+from the repository `.env`; standalone local Wrangler reads it from `.dev.vars`;
+deployed Workers need it as a Worker variable in Cloudflare.
+
+`VITPREP_AUTHORIZATION_TOKEN` is the bearer credential the Worker sends to the
+application authorization endpoint. It must match the app's
+`WORKER_AUTH_TOKEN`. Configure it as a Wrangler secret, not a variable.
 
 The Worker application key and application-to-Worker authorization token must
 be secrets, not Wrangler variables:

@@ -4,7 +4,8 @@ import { handleRequest } from '../cloudflare-b2-worker/index.js';
 import { createWorkerAuthorizationHandler } from '../src/lib/worker-resource-authorization';
 
 const resourceId = '9d4c0af0-2222-4222-8222-123456789abc';
-const authUrl = 'https://app.test/api/internal/worker/authorize';
+const backendUrl = 'https://app.test';
+const authUrl = `${backendUrl}/api/internal/worker/authorize`;
 const workerToken = 'integration-worker-service-token-fixture-32';
 const userId = 'integration-owner';
 const resource = {
@@ -25,7 +26,7 @@ const workerEnv = {
   BUCKET_NAME: 'vitprep-test-bucket',
   ALLOW_LIST_BUCKET: 'false',
   RCLONE_DOWNLOAD: 'false',
-  VITPREP_AUTHORIZATION_URL: authUrl,
+  BACKEND_URL: backendUrl,
   VITPREP_AUTHORIZATION_TOKEN: workerToken,
   ALLOWED_HEADERS: ['range'],
 };

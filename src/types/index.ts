@@ -14,8 +14,18 @@ export type ResourceStatus =
 
 export type FileFormat = 'pdf' | 'pptx' | 'docx' | 'image';
 
-export type ResourceSource = 'mock' | 's3';
-export type ResourceSourceFilter = 'all' | ResourceSource;
+export type ResourceSource = 'mongodb-b2' | 'mongodb-dropbox';
+export type LegacyResourceSource = 'mock' | 's3' | 'postgres-b2';
+export type ResourceSourceTag = ResourceSource | LegacyResourceSource;
+export type ResourceSourceFilter =
+  | 'all'
+  | ResourceSource
+  | LegacyResourceSource;
+
+export interface ResourceReference {
+  source: ResourceSource;
+  resourceId: string;
+}
 
 export interface SubjectModule {
   id: string;
@@ -33,6 +43,7 @@ export interface Subject {
   department: string;
   description: string;
   modules: SubjectModule[];
+  source?: ResourceSource;
 }
 
 export interface Resource {
@@ -64,7 +75,7 @@ export interface Resource {
   canAssignReviewer?: boolean;
   canManageReviewers?: boolean;
   canRequestReviewer?: boolean;
-  source?: ResourceSource;
+  source?: ResourceSourceTag;
   hasPendingReviewerRequest?: boolean;
   pendingReviewerRequestId?: string;
   pendingReviewerRequestName?: string;
@@ -83,6 +94,7 @@ export interface ModerationLog {
   moderatorName: string;
   timestamp: string;
   reason?: string;
+  source?: ResourceSource;
 }
 
 export interface ReviewInvitation {
@@ -92,6 +104,7 @@ export interface ReviewInvitation {
   subjectCode: string;
   moduleNumber: number;
   invitedAt: string | null;
+  source?: ResourceSource;
 }
 
 export interface ResourceReviewEvent {
@@ -115,4 +128,5 @@ export interface UserReport {
   reportedBy: string;
   timestamp: string;
   resolved: boolean;
+  source?: ResourceSource;
 }

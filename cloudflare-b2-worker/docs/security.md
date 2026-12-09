@@ -7,7 +7,7 @@
 - The backend is trusted only over HTTPS and with a server-only
   `VITPREP_AUTHORIZATION_TOKEN`.
 - The Worker forwards the browser Cookie only to the configured backend.
-- PostgreSQL is authoritative for canonical user identity, current account
+- MongoDB is authoritative for canonical user identity, current account
   state, resource ownership, approval, visibility, deletion, and object
   mapping.
 - The Worker has no database driver, credentials, or query path.

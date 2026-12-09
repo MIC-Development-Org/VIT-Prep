@@ -214,6 +214,7 @@ export async function GET(request: Request) {
 
       resources.push({
         id: record.id,
+        source: 'mongodb-b2',
         title: catalog.title,
         description: catalog.description ?? '',
         subjectId: catalog.subjectId,

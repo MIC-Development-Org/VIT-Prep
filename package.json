@@ -9,6 +9,8 @@
     "lint": "eslint",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
+    "db:migrate:mongodb": "tsx scripts/migrate-mongodb.ts",
+    "test:secondary-integration": "tsx scripts/test-secondary-api.ts",
     "test:authorization": "tsx --test tests/worker-authorization.test.ts tests/worker-authorization.integration.test.ts tests/guest-identity.test.ts tests/schema.test.ts tests/resource-url.test.ts tests/resource-access.test.ts tests/resource-source.test.ts"
   },
   "dependencies": {
@@ -16,7 +18,8 @@
     "@auth/mongodb-adapter": "^3.11.3",
     "@aws-sdk/client-s3": "^3.1162.0",
     "drizzle-orm": "^0.45.4",
-    "mongodb": "^7.10.0",
+    "dropbox": "^10.66.0",
+    "mongodb": "^6.22.0",
     "next": "16.5.0",
     "next-auth": "^5.0.0-beta.32",
     "postgres": "^3.4.8",

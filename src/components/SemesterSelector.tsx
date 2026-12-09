@@ -51,8 +51,12 @@ export function SemesterSelector({
   const sourceOptions: { id: ResourceSourceFilter; label: string }[] = [
     { id: 'all', label: `All files (${allApprovedResources.length})` },
     {
-      id: 's3',
-      label: `S3 files (${allApprovedResources.filter((r) => r.source === 's3').length})`,
+      id: 'mongodb-b2',
+      label: `MongoDB + B2 / S3 (${allApprovedResources.filter((r) => r.source === 'mongodb-b2' || r.source === 'postgres-b2' || r.source === 's3').length})`,
+    },
+    {
+      id: 'mongodb-dropbox',
+      label: `MongoDB + Dropbox files (${allApprovedResources.filter((r) => r.source === 'mongodb-dropbox').length})`,
     },
     {
       id: 'mock',
@@ -150,13 +154,15 @@ export function SemesterSelector({
         <div className="absolute -right-10 -bottom-10 h-64 w-64 rounded-full bg-blue-500/20 blur-3xl pointer-events-none"></div>
       </div>
 
-      <div className="flex flex-wrap items-center gap-1.5 rounded-2xl border border-slate-200 bg-white p-3.5">
+      <fieldset className="flex flex-wrap items-center gap-1.5 rounded-2xl border border-slate-200 bg-white p-3.5">
         <span className="mr-1 flex items-center gap-1 text-xs font-semibold text-slate-400">
-          <FilterIcon className="h-3.5 w-3.5" /> File source:
+          <FilterIcon className="h-3.5 w-3.5" /> Storage source:
         </span>
         {sourceOptions.map((option) => (
           <button
             key={option.id}
+            type="button"
+            aria-pressed={resourceSourceFilter === option.id}
             onClick={() => onResourceSourceFilterChange(option.id)}
             className={`rounded-xl px-3 py-1.5 text-xs font-semibold transition-all ${
               resourceSourceFilter === option.id
@@ -167,7 +173,7 @@ export function SemesterSelector({
             {option.label}
           </button>
         ))}
-      </div>
+      </fieldset>
 
       {/* School / Department Filter Bar */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-3.5 rounded-2xl border border-slate-200">
@@ -226,9 +232,11 @@ export function SemesterSelector({
             </div>
             <h3 className="mt-3 text-sm font-semibold text-slate-900">No courses found</h3>
             <p className="mt-1 text-xs text-slate-500 max-w-sm mx-auto">
-              {resourceSourceFilter === 's3'
-                ? 'No S3-backed files are currently available for the selected filters.'
-                : 'Try searching with another course code or switch schools.'}
+              {resourceSourceFilter === 'mongodb-b2'
+                ? 'No MongoDB + B2 files are currently available for the selected filters.'
+                : resourceSourceFilter === 'mongodb-dropbox'
+                  ? 'No MongoDB + Dropbox files are currently available for the selected filters.'
+                  : 'Try searching with another course code or switch schools.'}
             </p>
           </div>
         ) : (

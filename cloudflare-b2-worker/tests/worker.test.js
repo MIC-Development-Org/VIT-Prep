@@ -3,7 +3,8 @@ import test from 'node:test'
 import { handleRequest } from '../index.js'
 
 const resourceId = '9d4c0af0-2222-4222-8222-123456789abc'
-const authorizationUrl = 'https://app.test/api/internal/worker/authorize'
+const backendUrl = 'https://app.test'
+const authorizationUrl = `${backendUrl}/api/internal/worker/authorize`
 const testEnv = {
   B2_APPLICATION_KEY_ID: 'test-key-id',
   B2_APPLICATION_KEY: 'test-b2-key-not-for-production',
@@ -11,7 +12,7 @@ const testEnv = {
   BUCKET_NAME: 'vitprep-test-bucket',
   ALLOW_LIST_BUCKET: 'false',
   RCLONE_DOWNLOAD: 'false',
-  VITPREP_AUTHORIZATION_URL: authorizationUrl,
+  BACKEND_URL: backendUrl,
   VITPREP_AUTHORIZATION_TOKEN: 'test-app-token-not-for-production',
   ALLOWED_HEADERS: ['range'],
 }
@@ -78,13 +79,36 @@ test('template placeholders fail closed before any network request', async () =>
     () =>
       handleRequest(request(), {
         ...testEnv,
-        VITPREP_AUTHORIZATION_URL:
-          'https://replace-with-app-domain.invalid/api/internal/worker/authorize',
+        BACKEND_URL: 'https://replace-with-app-domain.invalid',
       }),
   )
 
   assert.equal(response.status, 503)
   assert.equal(fetchCalls, 0)
+})
+
+test('backend URL must be an HTTPS origin', async () => {
+  for (const invalidUrl of [
+    'http://app.test',
+    'https://app.test/unexpected-path',
+    'https://localhost:3000',
+  ]) {
+    let fetchCalls = 0
+    const response = await withMockedFetch(
+      async () => {
+        fetchCalls += 1
+        return new Response(null)
+      },
+      () =>
+        handleRequest(request(), {
+          ...testEnv,
+          BACKEND_URL: invalidUrl,
+        }),
+    )
+
+    assert.equal(response.status, 503, invalidUrl)
+    assert.equal(fetchCalls, 0, invalidUrl)
+  }
 })
 
 test('bucket listings and client-controlled bucket paths are denied', async () => {

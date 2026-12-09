@@ -91,9 +91,15 @@ export function ContributorDashboard({
 
     setLoadingHistoryId(resourceId);
     try {
-      const response = await fetch(`/api/resources/${resourceId}/reviews`, {
+      const resource = resources.find((item) => item.id === resourceId);
+      const response = await fetch(
+        resource?.source === 'mongodb-dropbox'
+          ? `/api/mongodb-dropbox/resources/${resourceId}/reviews`
+          : `/api/resources/${resourceId}/reviews`,
+        {
         cache: 'no-store',
-      });
+        },
+      );
       const result: unknown = await response.json();
       if (
         !response.ok ||

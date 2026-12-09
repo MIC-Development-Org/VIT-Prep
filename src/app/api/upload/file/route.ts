@@ -33,6 +33,7 @@ const FORM_FIELDS = new Set([
   'resourceType',
   'academicYear',
   'slot',
+  'source',
 ]);
 
 function jsonResponse(body: unknown, status: number) {
@@ -184,9 +185,17 @@ export async function POST(request: Request) {
   const resourceType = formString(formData, 'resourceType');
   const academicYear = formString(formData, 'academicYear', false);
   const slot = formString(formData, 'slot', false);
+  const source = formString(formData, 'source', false);
   const validResourceType = RESOURCE_TYPES.find(
     (candidate) => candidate === resourceType,
   );
+
+  if (source !== '' && source !== 'mongodb-b2') {
+    return jsonResponse(
+      { error: 'Use the MongoDB + Dropbox upload endpoint for that destination.' },
+      400,
+    );
+  }
 
   if (
     !isValidFilename(file.name) ||
@@ -326,6 +335,7 @@ export async function POST(request: Request) {
   return jsonResponse(
     {
       ...record,
+      source: 'mongodb-b2',
       fileUrl,
       uploaderName: uploader.name || uploader.email,
       uploaderEmail: uploader.email,

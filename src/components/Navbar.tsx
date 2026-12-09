@@ -27,6 +27,18 @@ export function Navbar({
   myUploadsCount,
   onOpenSearch,
 }: NavbarProps) {
+  const [signInError, setSignInError] = React.useState<string | null>(null);
+
+  const handleGoogleSignIn = async () => {
+    setSignInError(null);
+    try {
+      await signIn('google');
+    } catch (error) {
+      console.error('Unable to start Google sign-in.', error);
+      setSignInError('Unable to start Google sign-in. Please try again.');
+    }
+  };
+
   return (
     <header className="sticky top-0 z-40 w-full border-b border-slate-200 bg-white/95 backdrop-blur-md shadow-xs">
       {/* Top Banner: Team & Role Switcher Toolbar */}
@@ -137,13 +149,20 @@ export function Navbar({
         {/* Right Action Bar */}
         <div className="flex items-center gap-3">
           {!currentRole && (
+            <div className="flex flex-col items-end gap-1">
             <button
               type="button"
-              onClick={() => void signIn('google')}
+              onClick={handleGoogleSignIn}
               className="rounded-xl border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
             >
               Sign in with Google
             </button>
+              {signInError && (
+                <span className="text-[11px] text-rose-700" role="alert">
+                  {signInError}
+                </span>
+              )}
+            </div>
           )}
 
           {/* Quick Search */}

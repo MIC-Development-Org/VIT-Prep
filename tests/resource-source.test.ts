@@ -33,3 +33,23 @@ test('source filters separate S3 resources from restored demo resources', () => 
   );
   assert.equal(filterResourcesBySource(resources, 'all').length, 3);
 });
+
+test('operational source filters preserve legacy compatibility', () => {
+  const resources = [
+    { id: 'legacy-s3', source: 's3' as const },
+    { id: 'legacy-canonical', source: 'postgres-b2' as const },
+    { id: 'mongo-b2', source: 'mongodb-b2' as const },
+    { id: 'secondary', source: 'mongodb-dropbox' as const },
+    { id: 'demo', source: 'mock' as const },
+  ];
+
+  assert.deepEqual(
+    filterResourcesBySource(resources, 'mongodb-b2').map(({ id }) => id),
+    ['legacy-s3', 'legacy-canonical', 'mongo-b2'],
+  );
+  assert.deepEqual(
+    filterResourcesBySource(resources, 'mongodb-dropbox').map(({ id }) => id),
+    ['secondary'],
+  );
+  assert.equal(filterResourcesBySource(resources, 'all').length, 5);
+});

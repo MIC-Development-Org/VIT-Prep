@@ -37,6 +37,31 @@ function isPlaceholder(value) {
   )
 }
 
+function getAuthorizationUrl(backendUrl) {
+  try {
+    const backend = new URL(backendUrl)
+    const hostname = backend.hostname.replace(/^\[|\]$/g, '').toLowerCase()
+    if (
+      backend.protocol !== 'https:' ||
+      backend.username ||
+      backend.password ||
+      backend.pathname !== '/' ||
+      backend.search ||
+      backend.hash ||
+      hostname === 'localhost' ||
+      hostname.endsWith('.localhost') ||
+      hostname === '::1' ||
+      hostname === '0.0.0.0' ||
+      /^127\./.test(hostname)
+    ) {
+      return null
+    }
+    return new URL('/api/internal/worker/authorize', backend)
+  } catch {
+    return null
+  }
+}
+
 function isValidConfiguration(env) {
   return (
     !isPlaceholder(env.B2_APPLICATION_KEY_ID) &&
@@ -45,7 +70,8 @@ function isValidConfiguration(env) {
     /^[a-z0-9.-]+$/i.test(env.B2_ENDPOINT) &&
     !isPlaceholder(env.BUCKET_NAME) &&
     /^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/.test(env.BUCKET_NAME) &&
-    !isPlaceholder(env.VITPREP_AUTHORIZATION_URL) &&
+    !isPlaceholder(env.BACKEND_URL) &&
+    getAuthorizationUrl(env.BACKEND_URL) !== null &&
     !isPlaceholder(env.VITPREP_AUTHORIZATION_TOKEN) &&
     Array.isArray(env.ALLOWED_HEADERS) &&
     env.ALLOWED_HEADERS.includes('range')
@@ -132,20 +158,8 @@ function getGuestSetCookie(headers) {
 }
 
 async function authorizeResource(request, env, resourceId, operation) {
-  let authorizationUrl
-  try {
-    authorizationUrl = new URL(env.VITPREP_AUTHORIZATION_URL)
-  } catch {
-    return {
-      error: errorResponse(503, 'File authorization is not configured.'),
-    }
-  }
-
-  if (
-    authorizationUrl.protocol !== 'https:' ||
-    authorizationUrl.username ||
-    authorizationUrl.password
-  ) {
+  const authorizationUrl = getAuthorizationUrl(env.BACKEND_URL)
+  if (!authorizationUrl) {
     return {
       error: errorResponse(503, 'File authorization is not configured.'),
     }

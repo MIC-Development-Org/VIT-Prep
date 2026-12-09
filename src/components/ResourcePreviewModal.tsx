@@ -24,7 +24,13 @@ export function ResourcePreviewModal({
   const [isFullscreen, setIsFullscreen] = useState(false);
   const previewUrl =
     resource && isResourceId(resource.id)
-      ? resourceDownloadPath(resource.id)
+      ? resourceDownloadPath(
+          resource.id,
+          'PV',
+          resource.source === 'mongodb-dropbox'
+            ? 'mongodb-dropbox'
+            : 'mongodb-b2',
+        )
       : null;
 
   useEffect(() => {

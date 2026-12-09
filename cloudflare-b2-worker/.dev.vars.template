@@ -1,3 +1,4 @@
 # Local-only placeholders. Replace with synthetic development credentials.
+BACKEND_URL = "https://replace-with-public-tunnel-host.invalid"
 B2_APPLICATION_KEY = "<local B2 application key>"
 VITPREP_AUTHORIZATION_TOKEN = "<local application authorization token>"

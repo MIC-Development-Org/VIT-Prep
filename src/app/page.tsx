@@ -24,7 +24,11 @@ import { ContributorDashboard } from '@/components/ContributorDashboard';
 import { AdminCatalog } from '@/components/AdminCatalog';
 import { ReportModal } from '@/components/ReportModal';
 import { PYQAnalysisPreview } from '@/components/PYQAnalysisPreview';
-import { isResourceId, resourceDownloadPath } from '@/lib/resource-url';
+import {
+  isResourceId,
+  resourceApiPath,
+  resourceDownloadPath,
+} from '@/lib/resource-url';
 
 const RESOURCE_TYPES: Resource['resourceType'][] = [
   'Notes',
@@ -67,11 +71,22 @@ function isResource(value: unknown): value is Resource {
     typeof resource.downloadCount === 'number' &&
     RESOURCE_STATUSES.some((candidate) => candidate === resource.status) &&
     typeof resource.isVerified === 'boolean' &&
+    (resource.source === undefined ||
+      resource.source === 'mongodb-b2' ||
+      resource.source === 'postgres-b2' ||
+      resource.source === 'mongodb-dropbox') &&
     (resource.canPreview === undefined ||
       typeof resource.canPreview === 'boolean') &&
     (resource.canDownload === undefined ||
       typeof resource.canDownload === 'boolean') &&
-    resource.fileUrl === resourceDownloadPath(resource.id)
+    resource.fileUrl ===
+      resourceDownloadPath(
+        resource.id,
+        'PV',
+        resource.source === 'mongodb-dropbox'
+          ? 'mongodb-dropbox'
+          : 'mongodb-b2',
+      )
   );
 }
 
@@ -126,7 +141,11 @@ export default function Home() {
 
   const [subjects, setSubjects] = useState<Subject[]>(INITIAL_SUBJECTS);
   const [resources, setResources] = useState<Resource[]>(INITIAL_RESOURCES);
-  const [resourceLoadError, setResourceLoadError] = useState<string | null>(null);
+  const [accountLoadError, setAccountLoadError] = useState<string | null>(null);
+  const [primaryResourceError, setPrimaryResourceError] =
+    useState<string | null>(null);
+  const [secondaryResourceError, setSecondaryResourceError] =
+    useState<string | null>(null);
   const [moderationError, setModerationError] = useState<string | null>(null);
   const [moderationLogs, setModerationLogs] = useState<ModerationLog[]>([]);
   const [reports, setReports] = useState<UserReport[]>([]);
@@ -174,7 +193,7 @@ export default function Home() {
       })
       .catch((error: unknown) => {
         if (!active) return;
-        setResourceLoadError(
+        setAccountLoadError(
           error instanceof Error ? error.message : 'Unable to verify account.',
         );
       });
@@ -196,18 +215,58 @@ export default function Home() {
           throw new Error('Resource catalog returned invalid data.');
         }
         if (!active) return;
-        setResources([
+        setResources((previous) => [
           ...INITIAL_RESOURCES,
-          ...result.map((resource) => ({ ...resource, source: 's3' as const })),
+          ...previous.filter(
+            (resource) => resource.source === 'mongodb-dropbox',
+          ),
+          ...result.map((resource) => ({
+            ...resource,
+            source: resource.source ?? 'mongodb-b2',
+          })),
         ]);
-        setResourceLoadError(null);
+        setPrimaryResourceError(null);
       })
       .catch((error: unknown) => {
         if (!active) return;
-        setResourceLoadError(
+        setPrimaryResourceError(
           error instanceof Error
             ? error.message
-            : 'Unable to load resources.',
+            : 'Unable to load MongoDB + B2 resources.',
+        );
+      });
+
+    fetch('/api/mongodb-dropbox/resources', { cache: 'no-store' })
+      .then(async (response) => {
+        const result: unknown = await response.json();
+        if (!response.ok) {
+          const message =
+            result &&
+            typeof result === 'object' &&
+            'error' in result &&
+            typeof result.error === 'string'
+              ? result.error
+              : 'Unable to load MongoDB + Dropbox resources.';
+          throw new Error(message);
+        }
+        if (!Array.isArray(result) || !result.every(isResource)) {
+          throw new Error('MongoDB + Dropbox catalog returned invalid data.');
+        }
+        if (!active) return;
+        setResources((previous) => [
+          ...previous.filter(
+            (resource) => resource.source !== 'mongodb-dropbox',
+          ),
+          ...result,
+        ]);
+        setSecondaryResourceError(null);
+      })
+      .catch((error: unknown) => {
+        if (!active) return;
+        setSecondaryResourceError(
+          error instanceof Error
+            ? error.message
+            : 'Unable to load MongoDB + Dropbox resources.',
         );
       });
 
@@ -293,15 +352,61 @@ export default function Home() {
   const myUploadsCount = resources.filter((r) => r.isMine).length;
 
   const refreshResources = async () => {
-    const response = await fetch('/api/resources', { cache: 'no-store' });
-    const result: unknown = await response.json();
-    if (!response.ok || !Array.isArray(result) || !result.every(isResource)) {
-      throw new Error('Unable to refresh the resource catalog.');
-    }
-    setResources([
-      ...INITIAL_RESOURCES,
-      ...result.map((resource) => ({ ...resource, source: 's3' as const })),
+    const [legacyResult, secondaryResult] = await Promise.allSettled([
+      fetch('/api/resources', { cache: 'no-store' }).then(async (response) => {
+        const result: unknown = await response.json();
+        if (!response.ok || !Array.isArray(result) || !result.every(isResource)) {
+          throw new Error('Unable to refresh MongoDB + B2 resources.');
+        }
+        return result;
+      }),
+      fetch('/api/mongodb-dropbox/resources', { cache: 'no-store' }).then(
+        async (response) => {
+          const result: unknown = await response.json();
+          if (!response.ok || !Array.isArray(result) || !result.every(isResource)) {
+            throw new Error('Unable to refresh MongoDB + Dropbox resources.');
+          }
+          return result;
+        },
+      ),
     ]);
+    setResources((previous) => [
+      ...INITIAL_RESOURCES,
+      ...(legacyResult.status === 'fulfilled'
+        ? previous.filter(
+            (resource) => resource.source === 'mongodb-dropbox',
+          )
+        : previous.filter(
+            (resource) =>             resource.source === 'mongodb-b2' ||
+            resource.source === 'postgres-b2' ||
+              resource.source === 's3',
+          )),
+      ...(legacyResult.status === 'fulfilled'
+        ? legacyResult.value.map((resource) => ({
+            ...resource,
+            source: 'mongodb-b2' as const,
+          }))
+        : []),
+      ...(secondaryResult.status === 'fulfilled'
+        ? secondaryResult.value
+        : previous.filter(
+            (resource) => resource.source === 'mongodb-dropbox',
+          )),
+    ]);
+    setPrimaryResourceError(
+      legacyResult.status === 'rejected'
+        ? legacyResult.reason instanceof Error
+          ? legacyResult.reason.message
+          : 'MongoDB + B2 resources are temporarily unavailable.'
+        : null,
+    );
+    setSecondaryResourceError(
+      secondaryResult.status === 'rejected'
+        ? secondaryResult.reason instanceof Error
+          ? secondaryResult.reason.message
+          : 'MongoDB + Dropbox resources are temporarily unavailable.'
+        : null,
+    );
   };
 
   const refreshModerationLogs = async () => {
@@ -318,7 +423,10 @@ export default function Home() {
 
   // Handlers for Upload
   const handleUploadSuccess = (newResource: Resource) => {
-    setResources((prev) => [{ ...newResource, source: 's3' }, ...prev]);
+    setResources((prev) => [
+      { ...newResource, source: newResource.source ?? 'mongodb-b2' },
+      ...prev,
+    ]);
     alert(`Draft saved: "${newResource.title}". Submit it for review from My Uploads when ready.`);
   };
 
@@ -479,7 +587,12 @@ export default function Home() {
     try {
       const formData = new FormData();
       formData.set('file', file);
-      const response = await fetch(`/api/resources/${resourceId}/file`, {
+      const resource = resources.find((item) => item.id === resourceId);
+      const base =
+        resource?.source === 'mongodb-dropbox'
+          ? `/api/mongodb-dropbox/resources/${resourceId}/file`
+          : `/api/resources/${resourceId}/file`;
+      const response = await fetch(base, {
         method: 'POST',
         body: formData,
       });
@@ -543,11 +656,24 @@ export default function Home() {
 
   const persistResourceAction = async (resourceId: string, action: string, comment?: string) => {
     if (!isResourceId(resourceId)) return;
-    const response = await fetch(`/api/resources/${resourceId}`, {
+    const resource = resources.find((item) => item.id === resourceId);
+    const response = await fetch(
+      resourceApiPath(
+        {
+          source:
+            resource?.source === 'mongodb-dropbox'
+              ? 'mongodb-dropbox'
+              : 'mongodb-b2',
+          resourceId,
+        },
+        '',
+      ),
+      {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ action, ...(comment ? { comment } : {}) }),
-    });
+      },
+    );
     const result: unknown = await response.json();
     if (!response.ok) {
       const message =
@@ -671,7 +797,11 @@ export default function Home() {
     reason: UserReport['reason'],
     notes: string,
   ) => {
-    const response = await fetch(`/api/resources/${resource.id}/reports`, {
+    const base =
+      resource.source === 'mongodb-dropbox'
+        ? `/api/mongodb-dropbox/resources/${resource.id}/reports`
+        : `/api/resources/${resource.id}/reports`;
+    const response = await fetch(base, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ reason, notes }),
@@ -716,11 +846,17 @@ export default function Home() {
 
   const handleResolveReport = async (reportId: string) => {
     try {
-      const response = await fetch(`/api/reports/${reportId}`, {
+      const report = reports.find((item) => item.id === reportId);
+      const response = await fetch(
+        report?.source === 'mongodb-dropbox'
+          ? `/api/mongodb-dropbox/reports/${reportId}`
+          : `/api/reports/${reportId}`,
+        {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action: 'resolve' }),
-      });
+        },
+      );
       const result: unknown = await response.json();
       if (!response.ok) {
         const message =
@@ -747,11 +883,17 @@ export default function Home() {
 
   const handleFlagReport = async (reportId: string) => {
     try {
-      const response = await fetch(`/api/reports/${reportId}`, {
+      const report = reports.find((item) => item.id === reportId);
+      const response = await fetch(
+        report?.source === 'mongodb-dropbox'
+          ? `/api/mongodb-dropbox/reports/${reportId}`
+          : `/api/reports/${reportId}`,
+        {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action: 'flag' }),
-      });
+        },
+      );
       const result: unknown = await response.json();
       if (!response.ok) {
         const message =
@@ -806,12 +948,24 @@ export default function Home() {
 
       {/* Main Container */}
       <main className="flex-1 mx-auto w-full max-w-7xl px-4 py-8 sm:px-6">
-        {(resourceLoadError || moderationError) && (
+        {(accountLoadError ||
+          primaryResourceError ||
+          secondaryResourceError ||
+          moderationError) && (
           <div
             className="mb-5 rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800"
             role="alert"
           >
-            {moderationError || resourceLoadError}
+            {[
+              accountLoadError,
+              primaryResourceError &&
+                `MongoDB + B2: ${primaryResourceError}`,
+              secondaryResourceError &&
+                `MongoDB + Dropbox: ${secondaryResourceError}`,
+              moderationError,
+            ]
+              .filter(Boolean)
+              .join(' ')}
           </div>
         )}
         {/* VIEW 1: BROWSE / COURSE EXPLORER */}
@@ -907,7 +1061,13 @@ export default function Home() {
         onDownload={(res) => {
           if (isResourceId(res.id)) {
             window.open(
-              resourceDownloadPath(res.id, 'DW'),
+              resourceDownloadPath(
+                res.id,
+                'DW',
+                res.source === 'mongodb-dropbox'
+                  ? 'mongodb-dropbox'
+                  : 'mongodb-b2',
+              ),
               '_blank',
               'noopener,noreferrer',
             );

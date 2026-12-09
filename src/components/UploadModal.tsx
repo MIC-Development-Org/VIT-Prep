@@ -1,7 +1,13 @@
 'use client';
 
 import React, { useState } from 'react';
-import { Subject, ResourceType, Resource, FileFormat } from '@/types';
+import {
+  ResourceSource,
+  Subject,
+  ResourceType,
+  Resource,
+  FileFormat,
+} from '@/types';
 import { isResourceId, resourceDownloadPath } from '@/lib/resource-url';
 import { CloseIcon, UploadCloudIcon, CheckBadgeIcon } from './icons';
 
@@ -29,6 +35,8 @@ export function UploadModal({
   );
   const [moduleNumber, setModuleNumber] = useState<number>(initialModuleNumber || 1);
   const [resourceType, setResourceType] = useState<ResourceType>('Notes');
+  const [uploadSource, setUploadSource] =
+    useState<ResourceSource>('mongodb-b2');
   const [academicYear, setAcademicYear] = useState<string>('Fall 2024-25 FAT');
   const [slot, setSlot] = useState<string>('A1 + TA1');
   const [selectedFile, setSelectedFile] = useState<{
@@ -104,10 +112,15 @@ export function UploadModal({
       formData.set('subjectName', subject.name);
       formData.set('moduleNumber', String(moduleNumber));
       formData.set('resourceType', resourceType);
+      formData.set('source', uploadSource);
       formData.set('academicYear', resourceType === 'PYQ' ? academicYear : '');
       formData.set('slot', resourceType === 'PYQ' ? slot : '');
 
-      const response = await fetch('/api/upload/file', {
+      const endpoint =
+        uploadSource === 'mongodb-dropbox'
+          ? '/api/mongodb-dropbox/upload'
+          : '/api/upload/file';
+      const response = await fetch(endpoint, {
         method: 'POST',
         body: formData,
       });
@@ -129,9 +142,11 @@ export function UploadModal({
         !('id' in result) ||
         typeof result.id !== 'string' ||
         !isResourceId(result.id) ||
+        !('source' in result) ||
+        result.source !== uploadSource ||
         !('fileUrl' in result) ||
         typeof result.fileUrl !== 'string' ||
-        result.fileUrl !== resourceDownloadPath(result.id) ||
+        result.fileUrl !== resourceDownloadPath(result.id, 'PV', uploadSource) ||
         !('createdAt' in result) ||
         typeof result.createdAt !== 'string' ||
         !('uploaderName' in result) ||
@@ -146,6 +161,7 @@ export function UploadModal({
 
       const newResource: Resource = {
         id: result.id,
+        source: uploadSource,
         title: title.trim(),
         description,
         subjectId: subject.id,
@@ -213,6 +229,23 @@ export function UploadModal({
               {error}
             </div>
           )}
+
+          <div className="space-y-1.5">
+            <label className="font-semibold text-slate-700 block">
+              Storage destination
+            </label>
+            <select
+              value={uploadSource}
+              onChange={(event) =>
+                setUploadSource(event.target.value as ResourceSource)
+              }
+              disabled={isSubmitting}
+              className="w-full rounded-xl border border-slate-200 p-2.5 text-xs text-slate-900"
+            >
+              <option value="mongodb-b2">MongoDB + B2 (default)</option>
+              <option value="mongodb-dropbox">MongoDB + Dropbox</option>
+            </select>
+          </div>
 
           {/* File Upload Zone */}
           <div className="space-y-1.5">

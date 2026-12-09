@@ -19,5 +19,6 @@ RCLONE_DOWNLOAD = "false"
 VITPREP_AUTHORIZATION_URL = "https://localhost:3000/api/internal/worker/authorize"
 ALLOWED_HEADERS = ["range"]
 
+# BACKEND_URL is injected from the root .env by scripts/dev-all.sh.
 # Set B2_APPLICATION_KEY and VITPREP_AUTHORIZATION_TOKEN with Wrangler secrets.
 # Do not put either secret in this file.
