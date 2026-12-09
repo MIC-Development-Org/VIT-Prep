@@ -5,7 +5,7 @@ export type ResourceType = 'Notes' | 'PPT' | 'Tutorial Sheet' | 'PYQ';
 export type ResourceStatus = 'PENDING' | 'APPROVED' | 'CHANGES_REQUESTED' | 'REJECTED';
 
 export type FileFormat = 'pdf' | 'pptx' | 'docx' | 'image';
-
+export type ThemeMode = 'dark' | 'light';
 export interface SubjectModule {
   id: string;
   moduleNumber: number;

@@ -1,28 +1,203 @@
 @import "tailwindcss";
 
-html, body {
-  margin: 0;
-  padding: 0;
-  background-color: #f8fafc;
-  color: #0f172a;
-  font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, 'Open Sans', 'Helvetica Neue', sans-serif;
+@theme inline {
+  --font-sans: var(--font-jakarta), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-mono), ui-monospace, SFMono-Regular, monospace;
+  --font-pixel: var(--font-pixel-active), monospace;
 }
 
-/* Custom scrollbars */
+/* =========================================
+   THEME 1: CARBON OBSIDIAN DARK (Default)
+   ========================================= */
+:root,
+html[data-theme="dark"] {
+  --bg-page: #141417;
+  --bg-surface: #1A1A1F;
+  --bg-elevated: #0D0D10;
+  --bg-strip: #231F1A;
+  --border-strip: #3A3226;
+
+  --text-main: #FAFAFA;
+  --text-sub: #A1A1AA;
+  --border-main: #2E2E36;
+  --shadow-color: #000000;
+
+  --accent-primary: #FACC15;
+  --accent-primary-text: #141417;
+  --grid-line: rgba(255, 255, 255, 0.045);
+}
+
+/* =========================================
+   THEME 2: ICE & NAVY LIGHT
+   ========================================= */
+html[data-theme="light"] {
+  --bg-page: #F7FAFF;
+  --bg-surface: #FFFFFF;
+  --bg-elevated: #F0F6FF;
+  --bg-strip: #081B4B;
+  --border-strip: #081B4B;
+
+  --text-main: #081B4B;
+  --text-sub: #475569;
+  --border-main: #081B4B;
+  --shadow-color: #081B4B;
+
+  --accent-primary: #0078D4;
+  --accent-primary-text: #FFFFFF;
+  --grid-line: rgba(8, 27, 75, 0.055);
+}
+
+@layer base {
+  * {
+    box-sizing: border-box;
+  }
+
+  html {
+    scroll-behavior: smooth;
+  }
+
+  html,
+  body {
+    margin: 0;
+    padding: 0;
+    min-height: 100%;
+    background-color: var(--bg-page);
+    color: var(--text-main);
+    font-family: var(--font-jakarta), -apple-system, BlinkMacSystemFont, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    transition: background-color 0.2s ease, color 0.2s ease;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family: var(--font-pixel-active), monospace !important;
+    font-weight: 400 !important;
+    letter-spacing: 0.02em;
+  }
+
+  button,
+  input,
+  select,
+  textarea,
+  p,
+  span,
+  label {
+    font-family: var(--font-jakarta), -apple-system, BlinkMacSystemFont, sans-serif;
+  }
+
+h1 {
+    font-family: var(--font-pixel-active), monospace !important;
+    font-weight: 400 !important;
+    font-size: clamp(1.15rem, 2.2vw, 1.65rem) !important;
+    line-height: 1.35;
+    letter-spacing: 0.01em;
+  }
+
+  h2,
+  h3,
+  h4 {
+    font-family: var(--font-jakarta), -apple-system, BlinkMacSystemFont, sans-serif !important;
+    font-weight: 700 !important;
+    letter-spacing: -0.01em;
+  }
+  .font-mono,
+  kbd {
+    font-family: var(--font-mono), ui-monospace, SFMono-Regular, monospace !important;
+  }
+}
+
+.font-pixel {
+  font-family: var(--font-pixel-active), monospace !important;
+  font-weight: 400 !important;
+  letter-spacing: 0.01em;
+}
+
+/* Theme-Aware Tactile Windows & Cards */
+.mic-window {
+  background-color: var(--bg-surface);
+  border: 2px solid var(--border-main);
+  box-shadow: 4px 4px 0 var(--shadow-color);
+  transition: background-color 0.2s ease, border-color 0.2s ease;
+}
+
+.mic-card-tactile {
+  background-color: var(--bg-surface);
+  border: 2px solid var(--border-main);
+  box-shadow: 4px 4px 0 var(--shadow-color);
+  transition:
+    transform 0.14s cubic-bezier(0.2, 0.8, 0.2, 1),
+    box-shadow 0.14s cubic-bezier(0.2, 0.8, 0.2, 1),
+    border-color 0.14s ease,
+    background-color 0.2s ease;
+}
+
+.mic-card-tactile:hover {
+  transform: translate(-2px, -2px);
+  border-color: var(--accent-primary);
+  box-shadow: 6px 6px 0 var(--accent-primary);
+}
+
+.mic-card-tactile:active {
+  transform: translate(2px, 2px);
+  box-shadow: 1px 1px 0 var(--accent-primary);
+}
+
+.mic-btn-tactile {
+  border: 2px solid var(--border-main);
+  box-shadow: 3px 3px 0 var(--shadow-color);
+  transition:
+    transform 0.12s ease,
+    box-shadow 0.12s ease,
+    border-color 0.12s ease,
+    background-color 0.15s ease;
+}
+
+.mic-btn-tactile:hover {
+  transform: translate(-1px, -1px);
+  box-shadow: 4px 4px 0 var(--shadow-color);
+}
+
+.mic-btn-tactile:active {
+  transform: translate(2px, 2px);
+  box-shadow: 0px 0px 0 var(--shadow-color);
+}
+
+/* Adaptive Engineering Blueprint Grid */
+.bg-mic-blueprint {
+  background-color: var(--bg-elevated);
+  background-image:
+    linear-gradient(to right, var(--grid-line) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+
+::selection {
+  background: var(--accent-primary);
+  color: var(--accent-primary-text);
+}
+
 ::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
+  width: 7px;
+  height: 7px;
 }
 
 ::-webkit-scrollbar-track {
-  background: transparent;
+  background: var(--bg-page);
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #cbd5e1;
-  border-radius: 9999px;
+  background: var(--border-main);
+  border-radius: 4px;
 }
 
-::-webkit-scrollbar-thumb:hover {
-  background: #94a3b8;
+button,
+a {
+  -webkit-tap-highlight-color: transparent;
+}
+
+button:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
 }

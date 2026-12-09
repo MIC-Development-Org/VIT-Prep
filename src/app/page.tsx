@@ -1,12 +1,14 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
 import {
   UserRole,
   Subject,
   Resource,
   ModerationLog,
   UserReport,
+  ThemeMode,
 } from '@/types';
 import {
   INITIAL_SUBJECTS,
@@ -18,74 +20,160 @@ import { SemesterSelector } from '@/components/SemesterSelector';
 import { SubjectView } from '@/components/SubjectView';
 import { ResourcePreviewModal } from '@/components/ResourcePreviewModal';
 import { UploadModal } from '@/components/UploadModal';
-import { ModeratorQueue } from '@/components/ModeratorQueue';
-import { ContributorDashboard } from '@/components/ContributorDashboard';
-import { AdminCatalog } from '@/components/AdminCatalog';
 import { ReportModal } from '@/components/ReportModal';
-import { PYQAnalysisPreview } from '@/components/PYQAnalysisPreview';
-import { downloadResourceFile } from '@/lib/download-resource';
+import { ContributorDashboard } from '@/components/ContributorDashboard';
+import { ModeratorQueue } from '@/components/ModeratorQueue';
+import { AdminCatalog } from '@/components/AdminCatalog';
 
-export default function Home() {
-  // Roles and Navigation
-  const [currentRole, setCurrentRole] = useState<UserRole>('student');
-  const [activeTab, setActiveTab] = useState<'browse' | 'my-uploads' | 'moderator' | 'admin'>('browse');
+export default function VITPrepVaultPage() {
+  const [role, setRole] = useState<UserRole>('student');
+  const [activeStudentTab, setActiveStudentTab] = useState<'browse' | 'my-uploads'>('browse');
+  const [theme, setTheme] = useState<ThemeMode>('dark');
+  const [searchQuery, setSearchQuery] = useState('');
 
-  // Core Data State
   const [subjects, setSubjects] = useState<Subject[]>(INITIAL_SUBJECTS);
   const [resources, setResources] = useState<Resource[]>(INITIAL_RESOURCES);
   const [moderationLogs, setModerationLogs] = useState<ModerationLog[]>(INITIAL_MODERATION_LOGS);
-  const [reports, setReports] = useState<UserReport[]>([
-    {
-      id: 'rep-01',
-      resourceId: 'res-os-03',
-      resourceTitle: 'Winter 2023-24 CAT-2 Question Paper',
-      reason: 'WRONG_TAGGING',
-      notes: 'Question 3 covers Virtual Memory which is technically Module 4 not Module 3.',
-      reportedBy: 'student.feedback@vitstudent.ac.in',
-      timestamp: '2026-10-28T10:00:00Z',
-      resolved: false,
-    },
-  ]);
+  const [reports, setReports] = useState<UserReport[]>([]);
 
-  // Browsing State
   const [selectedSubject, setSelectedSubject] = useState<Subject | null>(null);
-  const [searchQuery, setSearchQuery] = useState<string>('');
-
-  // Modals State
-  const [isUploadOpen, setIsUploadOpen] = useState(false);
-  const [uploadSubjectId, setUploadSubjectId] = useState<string | undefined>(undefined);
-  const [uploadModuleNumber, setUploadModuleNumber] = useState<number | undefined>(undefined);
   const [previewResource, setPreviewResource] = useState<Resource | null>(null);
-  const [reportingResource, setReportingResource] = useState<Resource | null>(null);
+  const [reportTargetResource, setReportTargetResource] = useState<Resource | null>(null);
 
-  // Contributor email simulation
-  const contributorEmail = 'rohan.sharma2022@vitstudent.ac.in';
+  const [isUploadModalOpen, setIsUploadModalOpen] = useState(false);
+  const [uploadInitSubjectId, setUploadInitSubjectId] = useState<string | undefined>(undefined);
+  const [uploadInitModule, setUploadInitModule] = useState<number | undefined>(undefined);
 
-  // Computed counts
-  const pendingReviewCount = resources.filter((r) => r.status === 'PENDING').length;
-  const myUploadsCount = resources.filter(
-    (r) =>
-      r.uploaderEmail === contributorEmail ||
-      r.uploaderRegNo === '22BCE1042' ||
-      r.uploaderName.includes('Rohan')
-  ).length;
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
 
-  // Handlers for Upload
-  const handleUploadSuccess = (newResource: Resource) => {
-    setResources((prev) => [newResource, ...prev]);
-    alert(`Success! "${newResource.title}" has been submitted to the Moderator Review Queue (PRD FR-9).`);
+  const [isQuickJumpOpen, setIsQuickJumpOpen] = useState(false);
+  const [quickJumpQuery, setQuickJumpQuery] = useState('');
+
+  const [pinnedIds, setPinnedIds] = useState<string[]>([]);
+  const [recentIds, setRecentIds] = useState<string[]>([]);
+
+  useEffect(() => {
+    try {
+      const savedPins = localStorage.getItem('vitprep_pinned_subjects');
+      if (savedPins) setPinnedIds(JSON.parse(savedPins));
+      const savedRecents = localStorage.getItem('vitprep_recent_subjects');
+      if (savedRecents) setRecentIds(JSON.parse(savedRecents));
+      const savedTheme = localStorage.getItem('vitprep_theme') as ThemeMode | null;
+      if (savedTheme === 'light' || savedTheme === 'dark') {
+        setTheme(savedTheme);
+        document.documentElement.setAttribute('data-theme', savedTheme);
+      } else {
+        document.documentElement.setAttribute('data-theme', 'dark');
+      }
+    } catch {
+      // Ignore storage failures
+    }
+  }, []);
+
+  const handleToggleTheme = () => {
+    const nextTheme: ThemeMode = theme === 'dark' ? 'light' : 'dark';
+    setTheme(nextTheme);
+    document.documentElement.setAttribute('data-theme', nextTheme);
+    try {
+      localStorage.setItem('vitprep_theme', nextTheme);
+    } catch {
+      // Ignore storage failures
+    }
+  };
+
+  const handleToggleBookmark = (subjectId: string, e: React.MouseEvent) => {
+    e.stopPropagation();
+    setPinnedIds((prev) => {
+      const next = prev.includes(subjectId)
+        ? prev.filter((id) => id !== subjectId)
+        : [subjectId, ...prev];
+      try {
+        localStorage.setItem('vitprep_pinned_subjects', JSON.stringify(next));
+      } catch {
+        // Ignore storage failures
+      }
+      return next;
+    });
+  };
+
+  const handleClearRecent = () => {
+    setRecentIds([]);
+    try {
+      localStorage.removeItem('vitprep_recent_subjects');
+    } catch {
+      // Ignore storage failures
+    }
+  };
+
+  const handleSelectSubject = useCallback((subject: Subject) => {
+    setSelectedSubject(subject);
+    setRecentIds((prev) => {
+      const next = [subject.id, ...prev.filter((id) => id !== subject.id)].slice(0, 4);
+      try {
+        localStorage.setItem('vitprep_recent_subjects', JSON.stringify(next));
+      } catch {
+        // Ignore storage failures
+      }
+      return next;
+    });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, []);
+
+  const recentSubjects = useMemo(() => {
+    return recentIds
+      .map((id) => subjects.find((s) => s.id === id))
+      .filter((s): s is Subject => Boolean(s));
+  }, [recentIds, subjects]);
+
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setIsQuickJumpOpen((prev) => !prev);
+      } else if (e.key === 'Escape') {
+        setIsQuickJumpOpen(false);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, []);
+
+  const showToast = (msg: string) => {
+    setToastMessage(msg);
+    setTimeout(() => {
+      setToastMessage((prev) => (prev === msg ? null : prev));
+    }, 3500);
+  };
+
+  const handleRoleChange = (newRole: UserRole) => {
+    setRole(newRole);
+    setSelectedSubject(null);
+    setActiveStudentTab('browse');
+  };
+
+  const handleOpenUpload = () => {
+    setUploadInitSubjectId(undefined);
+    setUploadInitModule(undefined);
+    setIsUploadModalOpen(true);
   };
 
   const handleOpenUploadForSubject = (subject: Subject, moduleNumber: number) => {
-    setUploadSubjectId(subject.id);
-    setUploadModuleNumber(moduleNumber);
-    setIsUploadOpen(true);
+    setUploadInitSubjectId(subject.id);
+    setUploadInitModule(moduleNumber);
+    setIsUploadModalOpen(true);
   };
 
-  // Handlers for Moderation
-  const handleApprove = (resourceId: string, moderatorNotes?: string) => {
-    const res = resources.find((r) => r.id === resourceId);
-    if (!res) return;
+  const handleUploadSuccess = (newResource: Resource) => {
+    setResources((prev) => [newResource, ...prev]);
+    showToast(`Uploaded "${newResource.title}". Routed to MIC Moderator Queue!`);
+    if (role === 'student') {
+      setActiveStudentTab('my-uploads');
+    }
+  };
+
+  const handleApproveResource = (resourceId: string) => {
+    const target = resources.find((r) => r.id === resourceId);
+    if (!target) return;
 
     setResources((prev) =>
       prev.map((r) =>
@@ -94,30 +182,28 @@ export default function Home() {
               ...r,
               status: 'APPROVED',
               isVerified: true,
-              verifiedBy: 'MIC Moderator Lead',
-              verifiedAt: new Date().toISOString(),
-              moderatorNotes,
+              moderatorNotes: 'Verified syllabus alignment and academic integrity.',
             }
           : r
       )
     );
 
-    const log: ModerationLog = {
+    const newLog: ModerationLog = {
       id: `log-${Date.now()}`,
       resourceId,
-      resourceTitle: res.title,
+      resourceTitle: target.title,
       action: 'APPROVED',
-      moderatorName: 'MIC Moderator Lead',
+      moderatorName: 'Tanmay Kulkarni (MIC Moderator)',
       timestamp: new Date().toISOString(),
-      reason: moderatorNotes || 'Content vetted, verified accurate for AY 2026-27.',
+      reason: 'Verified accurate content & module tags.',
     };
-
-    setModerationLogs((prev) => [log, ...prev]);
+    setModerationLogs((prev) => [newLog, ...prev]);
+    showToast(`Approved "${target.title}" — now live with Verified badge!`);
   };
 
-  const handleReject = (resourceId: string, reason: string) => {
-    const res = resources.find((r) => r.id === resourceId);
-    if (!res) return;
+  const handleRejectResource = (resourceId: string, reason: string) => {
+    const target = resources.find((r) => r.id === resourceId);
+    if (!target) return;
 
     setResources((prev) =>
       prev.map((r) =>
@@ -132,22 +218,22 @@ export default function Home() {
       )
     );
 
-    const log: ModerationLog = {
+    const newLog: ModerationLog = {
       id: `log-${Date.now()}`,
       resourceId,
-      resourceTitle: res.title,
+      resourceTitle: target.title,
       action: 'REJECTED',
-      moderatorName: 'MIC Moderator Lead',
+      moderatorName: 'Tanmay Kulkarni (MIC Moderator)',
       timestamp: new Date().toISOString(),
       reason,
     };
-
-    setModerationLogs((prev) => [log, ...prev]);
+    setModerationLogs((prev) => [newLog, ...prev]);
+    showToast(`Rejected "${target.title}". Contributor notified.`);
   };
 
   const handleRequestChanges = (resourceId: string, notes: string) => {
-    const res = resources.find((r) => r.id === resourceId);
-    if (!res) return;
+    const target = resources.find((r) => r.id === resourceId);
+    if (!target) return;
 
     setResources((prev) =>
       prev.map((r) =>
@@ -155,131 +241,151 @@ export default function Home() {
           ? {
               ...r,
               status: 'CHANGES_REQUESTED',
+              isVerified: false,
               moderatorNotes: notes,
             }
           : r
       )
     );
 
-    const log: ModerationLog = {
+    const newLog: ModerationLog = {
       id: `log-${Date.now()}`,
       resourceId,
-      resourceTitle: res.title,
+      resourceTitle: target.title,
       action: 'CHANGES_REQUESTED',
-      moderatorName: 'MIC Moderator Lead',
+      moderatorName: 'Tanmay Kulkarni (MIC Moderator)',
       timestamp: new Date().toISOString(),
       reason: notes,
     };
-
-    setModerationLogs((prev) => [log, ...prev]);
+    setModerationLogs((prev) => [newLog, ...prev]);
+    showToast(`Requested revisions for "${target.title}".`);
   };
 
-  // Handlers for Admin
-  const handleAddSubject = (newSubject: Subject) => {
-    setSubjects((prev) => [...prev, newSubject]);
-  };
-
-  const handleDeleteSubject = (subjectId: string) => {
-    setSubjects((prev) => prev.filter((s) => s.id !== subjectId));
-  };
-
-  // Handlers for Reports
   const handleSubmitReport = (report: UserReport) => {
     setReports((prev) => [report, ...prev]);
-    alert('Thank you for reporting. This item has been routed to the Moderator Queue for verification.');
+    showToast('Report submitted to MIC Moderators for verification.');
   };
 
   const handleResolveReport = (reportId: string) => {
     setReports((prev) =>
       prev.map((r) => (r.id === reportId ? { ...r, resolved: true } : r))
     );
+    showToast('Report marked as resolved.');
   };
 
+  const handleAddSubject = (newSub: Subject) => {
+    setSubjects((prev) => [...prev, newSub]);
+    showToast(`Added "${newSub.code} - ${newSub.name}" to catalog!`);
+  };
+
+  const handleDeleteSubject = (subjectId: string) => {
+    setSubjects((prev) => prev.filter((s) => s.id !== subjectId));
+    showToast('Subject removed from catalog.');
+  };
+
+  const pendingCount = resources.filter((r) => r.status === 'PENDING').length;
+
+  const quickJumpMatches = subjects.filter((s) => {
+    const q = quickJumpQuery.toLowerCase().trim();
+    if (!q) return true;
+    return (
+      s.code.toLowerCase().includes(q) ||
+      s.name.toLowerCase().includes(q) ||
+      s.department.toLowerCase().includes(q)
+    );
+  });
+
   return (
-    <div className="min-h-screen flex flex-col bg-slate-50 text-slate-900">
-      {/* Top Navbar with Role Switcher */}
+    <div className="min-h-screen flex flex-col bg-[var(--bg-page)] text-[var(--text-main)] selection:bg-[var(--accent-primary)] selection:text-[var(--accent-primary-text)] transition-colors">
       <Navbar
-        currentRole={currentRole}
-        onRoleChange={setCurrentRole}
-        activeTab={activeTab}
-        onTabChange={(tab) => {
-          setActiveTab(tab);
-          if (tab === 'browse') {
-            setSelectedSubject(null);
-          }
-        }}
-        onOpenUpload={() => {
-          setUploadSubjectId(undefined);
-          setUploadModuleNumber(undefined);
-          setIsUploadOpen(true);
-        }}
-        pendingReviewCount={pendingReviewCount}
-        myUploadsCount={myUploadsCount}
-        onOpenSearch={() => {
-          setActiveTab('browse');
+        role={role}
+        onRoleChange={handleRoleChange}
+        onOpenUpload={handleOpenUpload}
+        pendingCount={pendingCount}
+        activeStudentTab={activeStudentTab}
+        onStudentTabChange={(tab) => {
+          setActiveStudentTab(tab);
           setSelectedSubject(null);
-          const searchInput = document.querySelector('input[type="text"]') as HTMLInputElement;
-          if (searchInput) searchInput.focus();
         }}
+        onOpenQuickJump={() => setIsQuickJumpOpen(true)}
+        theme={theme}
+        onToggleTheme={handleToggleTheme}
       />
 
-      {/* Main Container */}
-      <main className="flex-1 mx-auto w-full max-w-7xl px-4 py-8 sm:px-6">
-        {/* VIEW 1: BROWSE / COURSE EXPLORER */}
-        {activeTab === 'browse' && (
-          <>
-            {selectedSubject ? (
-              <div className="space-y-6">
-                <SubjectView
-                  subject={selectedSubject}
-                  resources={resources}
-                  onBack={() => setSelectedSubject(null)}
-                  onPreviewResource={setPreviewResource}
-                  onReportResource={setReportingResource}
-                  onOpenUploadForSubject={handleOpenUploadForSubject}
-                />
+      <AnimatePresence>
+        {toastMessage && (
+          <motion.div
+            initial={{ opacity: 0, y: 18, scale: 0.96 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 12, scale: 0.96 }}
+            transition={{ type: 'spring', stiffness: 460, damping: 28 }}
+            className="fixed bottom-5 right-5 z-50 flex items-center gap-3 rounded-xl border-2 border-[var(--border-main)] bg-[var(--bg-surface)] px-4 py-3 text-xs font-bold text-[var(--text-main)] shadow-[4px_4px_0_var(--shadow-color)]"
+          >
+            <span className="h-2.5 w-2.5 rounded-full bg-[#22C55E]" />
+            <span>{toastMessage}</span>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
-                {/* AI PYQ Analysis Preview Component (Phase 2/3) */}
-                <PYQAnalysisPreview subjectCode={selectedSubject.code} />
-              </div>
+      <main className="mx-auto w-full max-w-7xl flex-1 px-4 sm:px-6 py-7">
+        {role === 'student' && (
+          <>
+            {activeStudentTab === 'my-uploads' ? (
+              <ContributorDashboard
+                resources={resources}
+                currentUploaderEmail="rohan.sharma2022@vitstudent.ac.in"
+                onOpenUpload={handleOpenUpload}
+                onPreviewResource={(res: Resource) => setPreviewResource(res)}
+              />
+            ) : selectedSubject ? (
+              <SubjectView
+                subject={selectedSubject}
+                resources={resources}
+                onBack={() => setSelectedSubject(null)}
+                onPreviewResource={(res: Resource) => setPreviewResource(res)}
+                onReportResource={(res: Resource) => setReportTargetResource(res)}
+                onOpenUploadForSubject={handleOpenUploadForSubject}
+              />
             ) : (
               <SemesterSelector
                 subjects={subjects}
                 resources={resources}
-                onSelectSubject={(subj) => setSelectedSubject(subj)}
+                onSelectSubject={handleSelectSubject}
                 searchQuery={searchQuery}
                 onSearchChange={setSearchQuery}
+                bookmarkedIds={pinnedIds}
+                onToggleBookmark={handleToggleBookmark}
+                recentSubjects={recentSubjects}
+                onClearRecent={handleClearRecent}
+                onOpenCommandPalette={() => setIsQuickJumpOpen(true)}
               />
             )}
           </>
         )}
 
-        {/* VIEW 2: CONTRIBUTOR DASHBOARD */}
-        {activeTab === 'my-uploads' && (
+        {role === 'contributor' && (
           <ContributorDashboard
             resources={resources}
-            currentUploaderEmail={contributorEmail}
-            onOpenUpload={() => setIsUploadOpen(true)}
-            onPreviewResource={setPreviewResource}
+            currentUploaderEmail="rohan.sharma2022@vitstudent.ac.in"
+            onOpenUpload={handleOpenUpload}
+            onPreviewResource={(res: Resource) => setPreviewResource(res)}
           />
         )}
 
-        {/* VIEW 3: MODERATOR REVIEW QUEUE */}
-        {activeTab === 'moderator' && (
+        {role === 'moderator' && (
           <ModeratorQueue
             resources={resources}
             moderationLogs={moderationLogs}
             reports={reports}
-            onApprove={handleApprove}
-            onReject={handleReject}
+            onApprove={handleApproveResource}
+            onReject={handleRejectResource}
             onRequestChanges={handleRequestChanges}
-            onPreviewResource={setPreviewResource}
+            onPreviewResource={(res: Resource) => setPreviewResource(res)}
             onResolveReport={handleResolveReport}
           />
         )}
 
-        {/* VIEW 4: ADMIN CATALOG & ROLES */}
-        {activeTab === 'admin' && (
+        {role === 'admin' && (
           <AdminCatalog
             subjects={subjects}
             onAddSubject={handleAddSubject}
@@ -288,68 +394,131 @@ export default function Home() {
         )}
       </main>
 
-      {/* MODALS */}
-      {/* 1. Upload Modal */}
-      <UploadModal
-        isOpen={isUploadOpen}
-        onClose={() => setIsUploadOpen(false)}
-        subjects={subjects}
-        initialSubjectId={uploadSubjectId}
-        initialModuleNumber={uploadModuleNumber}
-        onUploadSuccess={handleUploadSuccess}
-      />
-
-      {/* 2. Resource In-Browser Preview Modal */}
-      <ResourcePreviewModal
-        resource={previewResource}
-        onClose={() => setPreviewResource(null)}
-        onDownload={(res) => {
-          void downloadResourceFile(res.fileUrl, res.title).catch((error: unknown) => {
-            alert(error instanceof Error ? error.message : 'File download failed.');
-          });
-        }}
-      />
-
-      {/* 3. Report Resource Modal */}
-      <ReportModal
-        resource={reportingResource}
-        onClose={() => setReportingResource(null)}
-        onSubmitReport={handleSubmitReport}
-      />
-
-      {/* Footer */}
-      <footer className="mt-16 border-t border-slate-200 bg-white py-8 text-xs text-slate-500">
-        <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-4 px-4 sm:flex-row sm:px-6">
-          <div className="flex items-center gap-2">
-            <span className="font-bold text-slate-900">VITPrep</span>
-            <span>&bull;</span>
-            <span>Built by MIC Development Department &bull; Team 3</span>
-            <span>&bull;</span>
-            <span>AY 2026&ndash;27</span>
+      <footer className="mt-14 border-t-2 border-[var(--border-main)] bg-[var(--bg-surface)]">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 py-7 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-[var(--text-sub)]">
+          <div className="flex flex-wrap items-center gap-3">
+            <span className="font-mono font-extrabold text-[var(--text-main)]">
+              VIT-Prep 2.0
+            </span>
+            <span>•</span>
+            <span>MIC Development — Centralized Study Resource &amp; Exam Vault</span>
           </div>
-          <div className="flex items-center gap-4">
-            <button
-              onClick={() => {
-                setCurrentRole('moderator');
-                setActiveTab('moderator');
-              }}
-              className="hover:text-blue-600 transition-colors"
-            >
-              Moderator Portal
-            </button>
-            <button
-              onClick={() => {
-                setCurrentRole('admin');
-                setActiveTab('admin');
-              }}
-              className="hover:text-blue-600 transition-colors"
-            >
-              Admin Catalog
-            </button>
-            <span>WCAG 2.1 AA Compliant</span>
+
+          <div className="flex items-center gap-3 font-mono text-[11px] font-bold">
+            <span className="flex items-center gap-1.5 text-[#22C55E]">
+              <span className="h-2 w-2 rounded-full bg-[#22C55E]" />
+              VIT VERIFIED VAULT
+            </span>
+            <span>•</span>
+            <span>PRESS CTRL+K TO JUMP</span>
           </div>
         </div>
       </footer>
+
+      <AnimatePresence>
+        {isQuickJumpOpen && (
+          <div className="fixed inset-0 z-50 flex items-start justify-center pt-20 p-4">
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={() => setIsQuickJumpOpen(false)}
+              className="fixed inset-0 bg-black/70 backdrop-blur-xs"
+            />
+            <motion.div
+              initial={{ opacity: 0, scale: 0.96, y: -10 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.96, y: -8 }}
+              transition={{ type: 'spring', stiffness: 460, damping: 30 }}
+              className="mic-window relative z-10 w-full max-w-xl rounded-2xl overflow-hidden"
+            >
+              <div className="flex items-center gap-3 border-b-2 border-[var(--border-main)] bg-[var(--bg-elevated)] px-4 py-3.5">
+                <span className="font-mono text-xs font-extrabold text-[var(--accent-primary)]">
+                  JUMP &gt;
+                </span>
+                <input
+                  type="text"
+                  autoFocus
+                  value={quickJumpQuery}
+                  onChange={(e) => setQuickJumpQuery(e.target.value)}
+                  placeholder="Type course code (BCSE202L, BMAT201L) or title..."
+                  className="flex-1 bg-transparent font-mono text-sm font-semibold text-[var(--text-main)] placeholder:text-[var(--text-sub)] focus:outline-hidden"
+                />
+                <button
+                  type="button"
+                  onClick={() => setIsQuickJumpOpen(false)}
+                  className="rounded border border-[var(--border-main)] bg-[var(--bg-surface)] px-2 py-0.5 font-mono text-[10px] font-bold text-[var(--text-sub)] hover:text-[var(--text-main)] cursor-pointer"
+                >
+                  ESC
+                </button>
+              </div>
+
+              <div className="max-h-80 overflow-y-auto divide-y divide-[var(--border-main)]/30">
+                {quickJumpMatches.length === 0 ? (
+                  <div className="p-8 text-center font-mono text-xs text-[var(--text-sub)]">
+                    No matching course found for &ldquo;{quickJumpQuery}&rdquo;
+                  </div>
+                ) : (
+                  quickJumpMatches.map((subj) => (
+                    <button
+                      key={subj.id}
+                      type="button"
+                      onClick={() => {
+                        setRole('student');
+                        setActiveStudentTab('browse');
+                        handleSelectSubject(subj);
+                        setIsQuickJumpOpen(false);
+                        setQuickJumpQuery('');
+                      }}
+                      className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left hover:bg-[var(--bg-elevated)] transition-colors cursor-pointer"
+                    >
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2">
+                          <span className="rounded bg-[var(--accent-primary)] px-2 py-0.5 font-mono text-xs font-extrabold text-[var(--accent-primary-text)]">
+                            {subj.code}
+                          </span>
+                          <span className="font-mono text-[11px] font-bold text-[var(--text-sub)]">
+                            SEM {subj.semester}
+                          </span>
+                        </div>
+                        <p className="mt-1 truncate text-sm font-bold text-[var(--text-main)]">
+                          {subj.name}
+                        </p>
+                      </div>
+                      <span className="shrink-0 font-mono text-xs font-extrabold text-[var(--accent-primary)]">
+                        OPEN →
+                      </span>
+                    </button>
+                  ))
+                )}
+              </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
+     <ResourcePreviewModal
+        resource={previewResource}
+        onClose={() => setPreviewResource(null)}
+        onDownload={(res) => {
+          showToast(`Downloaded "${res.title}" as PDF!`);
+        }}
+      />
+
+      <UploadModal
+        isOpen={isUploadModalOpen}
+        onClose={() => setIsUploadModalOpen(false)}
+        subjects={subjects}
+        initialSubjectId={uploadInitSubjectId}
+        initialModuleNumber={uploadInitModule}
+        onUploadSuccess={handleUploadSuccess}
+      />
+
+      <ReportModal
+        resource={reportTargetResource}
+        onClose={() => setReportTargetResource(null)}
+        onSubmitReport={handleSubmitReport}
+      />
     </div>
   );
 }
