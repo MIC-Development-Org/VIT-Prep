@@ -13,6 +13,7 @@ export type ResourceStatus =
   | 'DEL';
 
 export type FileFormat = 'pdf' | 'pptx' | 'docx' | 'image';
+export type ThemeMode = 'dark' | 'light';
 
 export type ResourceSource = 'mongodb-b2' | 'mongodb-dropbox';
 export type LegacyResourceSource = 'mock' | 's3' | 'postgres-b2';
@@ -26,6 +27,7 @@ export interface ResourceReference {
   source: ResourceSource;
   resourceId: string;
 }
+
 
 export interface SubjectModule {
   id: string;
