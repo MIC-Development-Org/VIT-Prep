@@ -261,16 +261,16 @@ export function SemesterSelector({
 
             {/* Balanced 2-Line Pixelify Sans Heading */}
             <motion.h1
-              initial={{ opacity: 0, filter: 'blur(5px)', y: 5 }}
-              animate={{ opacity: 1, filter: 'blur(0px)', y: 0 }}
-              transition={{ duration: 0.25, ease: 'easeOut' }}
-              className="mx-auto max-w-2xl text-3xl font-bold leading-[1.16] tracking-tight text-[var(--text-main)] sm:text-4xl lg:text-[42px]"
-            >
-              Your Courses. Your PYQs.
-              <span className="mt-1 block text-[var(--accent-primary)]">
-                Engineered for VIT Exams.
-              </span>
-            </motion.h1>
+  initial={{ opacity: 0, filter: 'blur(5px)', y: 5 }}
+  animate={{ opacity: 1, filter: 'blur(0px)', y: 0 }}
+  transition={{ duration: 0.25, ease: 'easeOut' }}
+  className="font-pixel mx-auto max-w-2xl leading-[1.35] tracking-tight text-[var(--text-main)]"
+>
+  Your Courses. Your PYQs.
+  <span className="font-pixel mt-1.5 block text-[var(--accent-primary)]">
+    Engineered for VIT Exams.
+  </span>
+</motion.h1>
 
             <p className="mx-auto max-w-2xl text-sm font-medium leading-relaxed text-[var(--text-sub)] sm:text-base">
               Slot-indexed CAT-1, CAT-2, and FAT question papers alongside

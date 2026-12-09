@@ -2,8 +2,8 @@
 
 @theme inline {
   --font-sans: var(--font-jakarta), ui-sans-serif, system-ui, sans-serif;
-  --font-pixel: var(--font-pixelify), monospace;
-  --font-mono: var(--font-jetbrains), ui-monospace, SFMono-Regular, monospace;
+  --font-mono: var(--font-mono), ui-monospace, SFMono-Regular, monospace;
+  --font-pixel: var(--font-pixel-active), monospace;
 }
 
 /* =========================================
@@ -72,8 +72,9 @@ html[data-theme="light"] {
   h2,
   h3,
   h4 {
-    font-family: var(--font-pixelify), monospace !important;
-    letter-spacing: -0.01em;
+    font-family: var(--font-pixel-active), monospace !important;
+    font-weight: 400 !important;
+    letter-spacing: 0.02em;
   }
 
   button,
@@ -86,17 +87,31 @@ html[data-theme="light"] {
     font-family: var(--font-jakarta), -apple-system, BlinkMacSystemFont, sans-serif;
   }
 
-  h1 span,
-  h2 span,
-  h3 span,
-  h4 span {
-    font-family: inherit !important;
+h1 {
+    font-family: var(--font-pixel-active), monospace !important;
+    font-weight: 400 !important;
+    font-size: clamp(1.15rem, 2.2vw, 1.65rem) !important;
+    line-height: 1.35;
+    letter-spacing: 0.01em;
   }
 
+  h2,
+  h3,
+  h4 {
+    font-family: var(--font-jakarta), -apple-system, BlinkMacSystemFont, sans-serif !important;
+    font-weight: 700 !important;
+    letter-spacing: -0.01em;
+  }
   .font-mono,
   kbd {
-    font-family: var(--font-jetbrains), ui-monospace, SFMono-Regular, monospace !important;
+    font-family: var(--font-mono), ui-monospace, SFMono-Regular, monospace !important;
   }
+}
+
+.font-pixel {
+  font-family: var(--font-pixel-active), monospace !important;
+  font-weight: 400 !important;
+  letter-spacing: 0.01em;
 }
 
 /* Theme-Aware Tactile Windows & Cards */

@@ -99,19 +99,47 @@ export function SubjectView({
       ? null
       : subject.modules.find((m) => m.moduleNumber === selectedModule);
 
-  const handleDownload = (resource: Resource) => {
+  const handleDownload = async (resource: Resource) => {
     setDownloadedIds((prev) => ({ ...prev, [resource.id]: true }));
     setTimeout(() => {
       setDownloadedIds((prev) => ({ ...prev, [resource.id]: false }));
     }, 2200);
 
-    if (resource.fileUrl.startsWith('http')) {
-      window.open(resource.fileUrl, '_blank', 'noopener,noreferrer');
-    } else {
+    const rawUrl = resource.fileUrl || '';
+    const isMegaUrl = rawUrl.includes('mega.nz') || rawUrl.includes('mega.io');
+    const resolvedPdfUrl = isMegaUrl
+      ? `/api/preview?url=${encodeURIComponent(rawUrl)}`
+      : rawUrl.includes('drive.google.com/file/d/')
+      ? rawUrl.replace(/\/view(\?.*)?$/, '/preview')
+      : rawUrl;
+
+    if (!resolvedPdfUrl) {
       alert(`Downloading "${resource.title}" (${resource.fileSize})`);
+      return;
+    }
+
+    try {
+      const response = await fetch(resolvedPdfUrl);
+      if (!response.ok) throw new Error('PDF stream unavailable');
+      const blob = await response.blob();
+      const blobUrl = URL.createObjectURL(
+        new Blob([blob], { type: 'application/pdf' })
+      );
+
+      const link = document.createElement('a');
+      link.href = blobUrl;
+      link.download = `${resource.subjectCode}-${resource.title.replace(/[^a-z0-9-_]+/gi, '_')}.pdf`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+
+      setTimeout(() => URL.revokeObjectURL(blobUrl), 5000);
+    } catch {
+      window.open(resolvedPdfUrl, '_blank', 'noopener,noreferrer');
     }
   };
 
+   
   const uploadModule = selectedModule === 'all' ? 1 : selectedModule;
 
   const hasActiveFilters =
@@ -123,7 +151,6 @@ export function SubjectView({
 
   return (
     <div className="space-y-6">
-      {/* Top Breadcrumb & Upload Action */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <button
           type="button"
@@ -144,7 +171,6 @@ export function SubjectView({
         </button>
       </div>
 
-      {/* Subject Overview Window */}
       <section className="mic-window overflow-hidden rounded-2xl">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-[var(--border-main)] bg-[var(--bg-elevated)] px-5 py-2.5">
           <div className="flex items-center gap-2">
@@ -185,7 +211,6 @@ export function SubjectView({
             </div>
           </div>
 
-          {/* Stat Tiles */}
           <div className="grid grid-cols-2 gap-3 lg:w-64">
             <div className="rounded-xl border-2 border-[var(--border-main)] bg-[var(--bg-elevated)] p-4">
               <p className="font-mono text-[10px] font-extrabold uppercase tracking-wider text-[var(--text-sub)]">
@@ -208,7 +233,6 @@ export function SubjectView({
         </div>
       </section>
 
-      {/* Module Selector Tabs */}
       <section className="space-y-2.5">
         <h2 className="px-1 text-xs font-bold uppercase tracking-wider text-[var(--text-sub)]">
           Browse by Syllabus Module
@@ -264,7 +288,6 @@ export function SubjectView({
         </div>
       </section>
 
-      {/* Module Syllabus Topics */}
       {currentModuleData && (
         <section className="mic-window rounded-2xl p-4">
           <div className="flex items-center gap-2 font-mono text-xs font-extrabold text-[var(--text-main)]">
@@ -284,7 +307,6 @@ export function SubjectView({
         </section>
       )}
 
-      {/* Quick Filters & Resource Cards */}
       <section className="space-y-4">
         <div className="mic-window rounded-2xl p-4 space-y-3.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -298,7 +320,6 @@ export function SubjectView({
             </span>
           </div>
 
-          {/* Resource Type Pills */}
           <div className="flex flex-wrap items-center gap-2">
             {resourceTypes.map((type) => {
               const count =
@@ -324,7 +345,6 @@ export function SubjectView({
             })}
           </div>
 
-          {/* Slot & Academic Year Quick-Filter Pills */}
           <div className="flex flex-wrap items-center gap-3 border-t border-dashed border-[var(--border-main)]/40 pt-3">
             {availableSlots.length > 0 && (
               <div className="flex flex-wrap items-center gap-1.5">
@@ -411,7 +431,6 @@ export function SubjectView({
           </div>
         </div>
 
-        {/* Resource Cards */}
         {filteredResources.length === 0 ? (
           <div className="mic-window rounded-2xl px-6 py-12 text-center">
             <FileTextIcon className="mx-auto h-10 w-10 text-[var(--accent-primary)]" />
