@@ -2,8 +2,11 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { signIn } from 'next-auth/react';
 import type { ModerationLog, Resource, UserReport, UserRole } from '@/types';
+import { useTheme } from '@/lib/use-theme';
+import { Navbar } from '@/components/Navbar';
 import { ModeratorQueue } from '@/components/ModeratorQueue';
 import { ResourcePreviewModal } from '@/components/ResourcePreviewModal';
 
@@ -20,6 +23,8 @@ interface ModeratorQueueResponse {
 }
 
 export default function ModeratorPage() {
+  const router = useRouter();
+  const [theme, toggleTheme] = useTheme();
   const [loading, setLoading] = useState(true);
   const [role, setRole] = useState<UserRole | null>(null);
   const [userName, setUserName] = useState<string | null>(null);
@@ -159,48 +164,32 @@ export default function ModeratorPage() {
     await loadQueueData();
   };
 
-  return (
-    <div className="min-h-screen bg-slate-50">
-      <header className="border-b border-slate-200 bg-white px-6 py-4">
-        <div className="mx-auto flex max-w-7xl items-center justify-between">
-          <div>
-            <h1 className="text-xl font-bold text-slate-900">
-              Moderator Workspace
-            </h1>
-            <p className="text-xs text-slate-500">
-              {userName ? `Signed in as ${userName} (${role})` : 'Moderation'}
-            </p>
-          </div>
-          <nav className="flex items-center gap-2">
-            <Link
-              href="/"
-              className="rounded-lg border border-slate-200 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
-            >
-              Course Catalog
-            </Link>
-            {role === 'admin' && (
-              <Link
-                href="/admin"
-                className="rounded-lg bg-slate-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-slate-800"
-              >
-                Admin Panel
-              </Link>
-            )}
-          </nav>
-        </div>
-      </header>
+  const pendingReviewCount = resources.filter((r) => r.status === 'PND').length;
 
-      <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6">
+  return (
+    <div className="min-h-screen flex flex-col bg-[var(--bg-page)] text-[var(--text-main)] selection:bg-[var(--accent-primary)] selection:text-[var(--accent-primary-text)] transition-colors">
+      <Navbar
+        currentRole={role}
+        currentUserName={userName}
+        activeTab="moderator"
+        onTabChange={() => router.push('/')}
+        pendingReviewCount={pendingReviewCount}
+        theme={theme}
+        onToggleTheme={toggleTheme}
+        isSubpage
+      />
+
+      <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-8 sm:px-6">
         {loading ? (
-          <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">
+          <div className="mic-window rounded-2xl p-8 text-center font-mono text-sm text-[var(--text-sub)]">
             Loading moderator queue...
           </div>
         ) : role !== 'moderator' && role !== 'admin' ? (
-          <div className="mx-auto max-w-md rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-xs">
-            <h2 className="text-lg font-bold text-slate-900">
+          <div className="mic-window mx-auto max-w-md rounded-2xl p-8 text-center">
+            <h2 className="text-lg font-bold text-[var(--text-main)]">
               Moderator Access Required
             </h2>
-            <p className="mt-2 text-sm text-slate-600">
+            <p className="mt-2 text-sm text-[var(--text-sub)]">
               You need a moderator or admin account to access this page.
             </p>
             <div className="mt-5 flex justify-center gap-3">
@@ -208,14 +197,14 @@ export default function ModeratorPage() {
                 <button
                   type="button"
                   onClick={() => void signIn('google')}
-                  className="rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700"
+                  className="mic-btn-tactile rounded-lg bg-[var(--accent-primary)] px-4 py-2 font-mono text-xs font-extrabold text-[var(--accent-primary-text)] cursor-pointer"
                 >
                   Sign in with Google
                 </button>
               )}
               <Link
                 href="/"
-                className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+                className="mic-btn-tactile rounded-lg bg-[var(--bg-elevated)] px-4 py-2 font-mono text-xs font-extrabold text-[var(--text-main)]"
               >
                 Back to Home
               </Link>
@@ -224,7 +213,7 @@ export default function ModeratorPage() {
         ) : (
           <>
             {errorMessage && (
-              <div className="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+              <div className="mb-4 rounded-xl border-2 border-[#F97316] bg-[#F97316]/10 px-4 py-3 text-sm font-semibold text-[#F97316]">
                 {errorMessage}
               </div>
             )}

@@ -42,5 +42,5 @@ next-env.d.ts
 certificates
 cloudflare-b2-worker/wrangler.toml
 
-.env
 .env*.local
+config.bat

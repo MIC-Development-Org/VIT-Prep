@@ -2,8 +2,11 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { signIn } from 'next-auth/react';
 import type { Subject, UserRole } from '@/types';
+import { useTheme } from '@/lib/use-theme';
+import { Navbar } from '@/components/Navbar';
 import { AdminCatalog } from '@/components/AdminCatalog';
 import { INITIAL_SUBJECTS } from '@/data/mockData';
 
@@ -28,6 +31,8 @@ interface MeResponse {
 }
 
 export default function AdminPage() {
+  const router = useRouter();
+  const [theme, toggleTheme] = useTheme();
   const [loading, setLoading] = useState(true);
   const [role, setRole] = useState<UserRole | null>(null);
   const [userName, setUserName] = useState<string | null>(null);
@@ -96,47 +101,29 @@ export default function AdminPage() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50">
-      <header className="border-b border-slate-200 bg-white px-6 py-4">
-        <div className="mx-auto flex max-w-7xl items-center justify-between">
-          <div>
-            <h1 className="text-xl font-bold text-slate-900">
-              Admin Workspace
-            </h1>
-            <p className="text-xs text-slate-500">
-              {userName ? `Signed in as ${userName} (${role})` : 'Administration'}
-            </p>
-          </div>
-          <nav className="flex items-center gap-2">
-            <Link
-              href="/"
-              className="rounded-lg border border-slate-200 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
-            >
-              Course Catalog
-            </Link>
-            {role === 'admin' && (
-              <Link
-                href="/moderator"
-                className="rounded-lg bg-purple-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-purple-700"
-              >
-                Moderator Queue
-              </Link>
-            )}
-          </nav>
-        </div>
-      </header>
+    <div className="min-h-screen flex flex-col bg-[var(--bg-page)] text-[var(--text-main)] selection:bg-[var(--accent-primary)] selection:text-[var(--accent-primary-text)] transition-colors">
+      <Navbar
+        currentRole={role}
+        currentUserName={userName}
+        activeTab="admin"
+        onTabChange={() => router.push('/')}
+        pendingReviewCount={statusCounts.PND ?? 0}
+        theme={theme}
+        onToggleTheme={toggleTheme}
+        isSubpage
+      />
 
-      <main className="mx-auto max-w-7xl space-y-8 px-4 py-8 sm:px-6">
+      <main className="mx-auto w-full max-w-7xl flex-1 space-y-8 px-4 py-8 sm:px-6">
         {loading ? (
-          <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">
+          <div className="mic-window rounded-2xl p-8 text-center font-mono text-sm text-[var(--text-sub)]">
             Loading admin workspace...
           </div>
         ) : role !== 'admin' ? (
-          <div className="mx-auto max-w-md rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-xs">
-            <h2 className="text-lg font-bold text-slate-900">
+          <div className="mic-window mx-auto max-w-md rounded-2xl p-8 text-center">
+            <h2 className="text-lg font-bold text-[var(--text-main)]">
               Admin Access Required
             </h2>
-            <p className="mt-2 text-sm text-slate-600">
+            <p className="mt-2 text-sm text-[var(--text-sub)]">
               Only admin accounts can access this page.
             </p>
             <div className="mt-5 flex justify-center gap-3">
@@ -144,14 +131,14 @@ export default function AdminPage() {
                 <button
                   type="button"
                   onClick={() => void signIn('google')}
-                  className="rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700"
+                  className="mic-btn-tactile rounded-lg bg-[var(--accent-primary)] px-4 py-2 font-mono text-xs font-extrabold text-[var(--accent-primary-text)] cursor-pointer"
                 >
                   Sign in with Google
                 </button>
               )}
               <Link
                 href="/"
-                className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+                className="mic-btn-tactile rounded-lg bg-[var(--bg-elevated)] px-4 py-2 font-mono text-xs font-extrabold text-[var(--text-main)]"
               >
                 Back to Home
               </Link>
@@ -160,52 +147,58 @@ export default function AdminPage() {
         ) : (
           <>
             {errorMessage && (
-              <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+              <div className="rounded-xl border-2 border-[#F97316] bg-[#F97316]/10 px-4 py-3 text-sm font-semibold text-[#F97316]">
                 {errorMessage}
               </div>
             )}
 
             <section className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-              <div className="rounded-2xl border border-slate-200 bg-white p-4">
-                <p className="text-xs font-medium text-slate-500">Total Users</p>
-                <p className="mt-1 text-2xl font-bold text-slate-900">
+              <div className="mic-window rounded-2xl p-4">
+                <p className="font-mono text-xs font-bold text-[var(--text-sub)]">
+                  Total Users
+                </p>
+                <p className="mt-1 text-2xl font-bold text-[var(--text-main)]">
                   {users.length}
                 </p>
               </div>
-              <div className="rounded-2xl border border-slate-200 bg-white p-4">
-                <p className="text-xs font-medium text-slate-500">Admins</p>
-                <p className="mt-1 text-2xl font-bold text-slate-900">
+              <div className="mic-window rounded-2xl p-4">
+                <p className="font-mono text-xs font-bold text-[var(--text-sub)]">
+                  Admins
+                </p>
+                <p className="mt-1 text-2xl font-bold text-[var(--accent-primary)]">
                   {roleCounts.admin ?? 0}
                 </p>
               </div>
-              <div className="rounded-2xl border border-slate-200 bg-white p-4">
-                <p className="text-xs font-medium text-slate-500">Moderators</p>
-                <p className="mt-1 text-2xl font-bold text-purple-700">
+              <div className="mic-window rounded-2xl p-4">
+                <p className="font-mono text-xs font-bold text-[var(--text-sub)]">
+                  Moderators
+                </p>
+                <p className="mt-1 text-2xl font-bold text-[#8B5CF6]">
                   {roleCounts.moderator ?? 0}
                 </p>
               </div>
-              <div className="rounded-2xl border border-slate-200 bg-white p-4">
-                <p className="text-xs font-medium text-slate-500">
+              <div className="mic-window rounded-2xl p-4">
+                <p className="font-mono text-xs font-bold text-[var(--text-sub)]">
                   Pending Resources
                 </p>
-                <p className="mt-1 text-2xl font-bold text-amber-600">
+                <p className="mt-1 text-2xl font-bold text-[#FACC15]">
                   {statusCounts.PND ?? 0}
                 </p>
               </div>
             </section>
 
-            <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
-              <div className="border-b border-slate-200 px-6 py-4">
-                <h2 className="text-base font-bold text-slate-900">
+            <section className="mic-window overflow-hidden rounded-2xl">
+              <div className="border-b-2 border-[var(--border-main)] bg-[var(--bg-elevated)] px-6 py-4">
+                <h2 className="text-base font-bold text-[var(--text-main)]">
                   User Role Management
                 </h2>
-                <p className="text-xs text-slate-500">
+                <p className="text-xs text-[var(--text-sub)]">
                   Manage student, contributor, moderator, and admin roles.
                 </p>
               </div>
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-sm">
-                  <thead className="bg-slate-50 text-xs uppercase text-slate-500">
+                  <thead className="bg-[var(--bg-elevated)] font-mono text-xs uppercase text-[var(--text-sub)] border-b border-[var(--border-main)]/40">
                     <tr>
                       <th className="px-6 py-3">Name</th>
                       <th className="px-6 py-3">Email</th>
@@ -213,13 +206,15 @@ export default function AdminPage() {
                       <th className="px-6 py-3">Status</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100">
+                  <tbody className="divide-y divide-[var(--border-main)]/30">
                     {users.map((u) => (
-                      <tr key={u.id}>
-                        <td className="px-6 py-3 font-medium text-slate-900">
+                      <tr key={u.id} className="hover:bg-[var(--bg-elevated)]/60">
+                        <td className="px-6 py-3 font-medium text-[var(--text-main)]">
                           {u.name}
                         </td>
-                        <td className="px-6 py-3 text-slate-600">{u.email}</td>
+                        <td className="px-6 py-3 font-mono text-xs text-[var(--text-sub)]">
+                          {u.email}
+                        </td>
                         <td className="px-6 py-3">
                           <select
                             aria-label={`Role for ${u.email}`}
@@ -231,7 +226,7 @@ export default function AdminPage() {
                                 e.target.value as UserRole,
                               )
                             }
-                            className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700"
+                            className="rounded-lg border-2 border-[var(--border-main)]/60 bg-[var(--bg-elevated)] px-2.5 py-1 font-mono text-xs font-bold text-[var(--text-main)] cursor-pointer"
                           >
                             <option value="student">student</option>
                             <option value="contributor">contributor</option>
@@ -239,13 +234,13 @@ export default function AdminPage() {
                             <option value="admin">admin</option>
                           </select>
                         </td>
-                        <td className="px-6 py-3 text-xs">
+                        <td className="px-6 py-3 font-mono text-xs">
                           {u.disabled ? (
-                            <span className="rounded-full bg-red-100 px-2 py-0.5 font-semibold text-red-700">
+                            <span className="rounded-md border border-[#F97316]/50 bg-[#F97316]/15 px-2 py-0.5 font-extrabold text-[#F97316]">
                               Disabled
                             </span>
                           ) : (
-                            <span className="rounded-full bg-emerald-100 px-2 py-0.5 font-semibold text-emerald-700">
+                            <span className="rounded-md border border-[#22C55E]/50 bg-[#22C55E]/15 px-2 py-0.5 font-extrabold text-[#22C55E]">
                               Active
                             </span>
                           )}
