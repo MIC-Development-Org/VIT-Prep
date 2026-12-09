@@ -2,7 +2,7 @@
 
 import React from 'react';
 import Link from 'next/link';
-import { signIn } from 'next-auth/react';
+import { signIn, signOut } from 'next-auth/react';
 import { UserRole, ThemeMode } from '@/types';
 import { MicHexLogo } from './MicHexLogo';
 import { ShieldCheckIcon, UploadCloudIcon } from './icons';
@@ -12,12 +12,13 @@ interface NavbarProps {
   currentUserName?: string | null;
   activeTab: 'browse' | 'my-uploads' | 'moderator' | 'admin';
   onTabChange: (tab: 'browse' | 'my-uploads' | 'moderator' | 'admin') => void;
-  onOpenUpload: () => void;
+  onOpenUpload?: () => void;
   pendingReviewCount: number;
-  myUploadsCount: number;
-  onOpenQuickJump: () => void;
+  myUploadsCount?: number;
+  onOpenQuickJump?: () => void;
   theme: ThemeMode;
   onToggleTheme: () => void;
+  isSubpage?: boolean;
 }
 
 export function Navbar({
@@ -27,10 +28,11 @@ export function Navbar({
   onTabChange,
   onOpenUpload,
   pendingReviewCount,
-  myUploadsCount,
+  myUploadsCount = 0,
   onOpenQuickJump,
   theme,
   onToggleTheme,
+  isSubpage = false,
 }: NavbarProps) {
   const [signInError, setSignInError] = React.useState<string | null>(null);
 
@@ -68,10 +70,21 @@ export function Navbar({
             </span>
           </div>
 
-          <div className="font-mono text-[11px] font-bold text-[var(--text-sub)]">
-            {currentRole
-              ? `Signed in${currentUserName ? ` as ${currentUserName}` : ''}`
-              : 'Guest access'}
+          <div className="flex items-center gap-3 font-mono text-[11px] font-bold text-[var(--text-sub)]">
+            <span>
+              {currentRole
+                ? `Signed in${currentUserName ? ` as ${currentUserName}` : ''}`
+                : 'Guest access'}
+            </span>
+            {currentRole && (
+              <button
+                type="button"
+                onClick={() => void signOut({ callbackUrl: '/' })}
+                className="rounded-md border border-[var(--border-main)]/60 bg-[var(--bg-surface)] px-2.5 py-0.5 font-mono text-[11px] font-extrabold text-[var(--text-main)] hover:border-[#F97316] hover:text-[#F97316] transition-colors cursor-pointer"
+              >
+                Sign out
+              </button>
+            )}
           </div>
         </div>
       </div>
@@ -101,19 +114,28 @@ export function Navbar({
 
         {/* Nav Links */}
         <nav className="hidden md:flex items-center gap-1.5 rounded-xl border-2 border-[var(--border-main)] bg-[var(--bg-elevated)] p-1">
-          <button
-            type="button"
-            onClick={() => onTabChange('browse')}
-            className={`rounded-lg px-3.5 py-1.5 font-mono text-xs font-extrabold transition-colors cursor-pointer ${
-              activeTab === 'browse'
-                ? 'bg-[var(--accent-primary)] text-[var(--accent-primary-text)]'
-                : 'text-[var(--text-sub)] hover:text-[var(--text-main)]'
-            }`}
-          >
-            Course Folders
-          </button>
+          {isSubpage ? (
+            <Link
+              href="/"
+              className="rounded-lg px-3.5 py-1.5 font-mono text-xs font-extrabold transition-colors text-[var(--text-sub)] hover:text-[var(--text-main)]"
+            >
+              Course Folders
+            </Link>
+          ) : (
+            <button
+              type="button"
+              onClick={() => onTabChange('browse')}
+              className={`rounded-lg px-3.5 py-1.5 font-mono text-xs font-extrabold transition-colors cursor-pointer ${
+                activeTab === 'browse'
+                  ? 'bg-[var(--accent-primary)] text-[var(--accent-primary-text)]'
+                  : 'text-[var(--text-sub)] hover:text-[var(--text-main)]'
+              }`}
+            >
+              Course Folders
+            </button>
+          )}
 
-          {currentRole && (
+          {currentRole && !isSubpage && (
             <button
               type="button"
               onClick={() => onTabChange('my-uploads')}
@@ -196,20 +218,22 @@ export function Navbar({
             </span>
           </button>
 
-          <button
-            type="button"
-            onClick={onOpenQuickJump}
-            className="mic-btn-tactile inline-flex items-center gap-2 rounded-lg bg-[var(--bg-elevated)] px-3 py-2 font-mono text-xs font-bold text-[var(--text-sub)] hover:text-[var(--text-main)] cursor-pointer"
-            title="Quick jump to any subject (Ctrl + K)"
-          >
-            <span>🔍</span>
-            <span className="hidden lg:inline">Quick jump...</span>
-            <kbd className="rounded border border-[var(--border-main)]/50 bg-[var(--bg-surface)] px-1.5 py-0.5 text-[10px] font-extrabold text-[var(--text-main)]">
-              Ctrl K
-            </kbd>
-          </button>
+          {onOpenQuickJump && (
+            <button
+              type="button"
+              onClick={onOpenQuickJump}
+              className="mic-btn-tactile inline-flex items-center gap-2 rounded-lg bg-[var(--bg-elevated)] px-3 py-2 font-mono text-xs font-bold text-[var(--text-sub)] hover:text-[var(--text-main)] cursor-pointer"
+              title="Quick jump to any subject (Ctrl + K)"
+            >
+              <span>🔍</span>
+              <span className="hidden lg:inline">Quick jump...</span>
+              <kbd className="rounded border border-[var(--border-main)]/50 bg-[var(--bg-surface)] px-1.5 py-0.5 text-[10px] font-extrabold text-[var(--text-main)]">
+                Ctrl K
+              </kbd>
+            </button>
+          )}
 
-          {currentRole && (
+          {currentRole && onOpenUpload && (
             <button
               type="button"
               onClick={onOpenUpload}

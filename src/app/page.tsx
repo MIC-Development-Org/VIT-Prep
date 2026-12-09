@@ -10,8 +10,8 @@ import {
   ReviewInvitation,
   ResourceSourceFilter,
   UserReport,
-  ThemeMode,
 } from '@/types';
+import { useTheme } from '@/lib/use-theme';
 import {
   INITIAL_RESOURCES,
   INITIAL_SUBJECTS,
@@ -139,7 +139,7 @@ export default function Home() {
   const [activeTab, setActiveTab] = useState<'browse' | 'my-uploads' | 'moderator' | 'admin'>('browse');
   const [resourceSourceFilter, setResourceSourceFilter] =
     useState<ResourceSourceFilter>('all');
-  const [theme, setTheme] = useState<ThemeMode>('dark');
+  const [theme, handleToggleTheme] = useTheme();
   const [searchQuery, setSearchQuery] = useState('');
 
   const [subjects, setSubjects] = useState<Subject[]>(INITIAL_SUBJECTS);
@@ -663,29 +663,11 @@ export default function Home() {
         if (savedPins) setPinnedIds(JSON.parse(savedPins));
         const savedRecents = localStorage.getItem('vitprep_recent_subjects');
         if (savedRecents) setRecentIds(JSON.parse(savedRecents));
-        const savedTheme = localStorage.getItem('vitprep_theme') as ThemeMode | null;
-        if (savedTheme === 'light' || savedTheme === 'dark') {
-          setTheme(savedTheme);
-          document.documentElement.setAttribute('data-theme', savedTheme);
-        } else {
-          document.documentElement.setAttribute('data-theme', 'dark');
-        }
       } catch {
         // Ignore storage failures
       }
     });
   }, []);
-
-  const handleToggleTheme = () => {
-    const nextTheme: ThemeMode = theme === 'dark' ? 'light' : 'dark';
-    setTheme(nextTheme);
-    document.documentElement.setAttribute('data-theme', nextTheme);
-    try {
-      localStorage.setItem('vitprep_theme', nextTheme);
-    } catch {
-      // Ignore storage failures
-    }
-  };
 
   const handleToggleBookmark = (subjectId: string, e: React.MouseEvent) => {
     e.stopPropagation();
