@@ -6,7 +6,7 @@
   "main": "index.js",
   "type": "module",
   "scripts": {
-    "dev": "node init && wrangler dev",
+    "dev": "wrangler dev",
     "test": "node --test",
     "check": "prettier --check index.js tests/worker.test.js package.json README.md docs/architecture.md docs/security.md && npm test",
     "format": "prettier --write '**/*.{js,css,json,md}'"

@@ -43,4 +43,3 @@ certificates
 cloudflare-b2-worker/wrangler.toml
 
 .env*.local
-config.bat
