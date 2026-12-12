@@ -10,6 +10,11 @@ import {
   FileFormat,
 } from '@/types';
 import { isResourceId, resourceDownloadPath } from '@/lib/resource-url';
+import { extractTextFromFile } from '@/lib/file-text-extractor';
+import {
+  matchSubjectFromText,
+  type SubjectMatchResult,
+} from '@/lib/ocr-subject-matcher';
 import { CloseIcon, UploadCloudIcon, CheckBadgeIcon } from './icons';
 
 interface UploadModalProps {
@@ -20,6 +25,23 @@ interface UploadModalProps {
   initialModuleNumber?: number;
   onUploadSuccess: (newResource: Resource) => void;
 }
+
+type SubjectDetectionState =
+  | { status: 'idle' }
+  | { status: 'scanning' }
+  | {
+      status: 'matched';
+      subjectCode: string;
+      matchedBy: SubjectMatchResult['matchedBy'];
+    }
+  | { status: 'unmatched' };
+
+const MATCH_REASON_LABELS: Record<SubjectMatchResult['matchedBy'], string> = {
+  code: 'course code',
+  name: 'course title',
+  tokens: 'topic keywords',
+  filename: 'filename',
+};
 
 export function UploadModal({
   isOpen,
@@ -32,7 +54,7 @@ export function UploadModal({
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [selectedSubjectId, setSelectedSubjectId] = useState<string>(
-    initialSubjectId || subjects[0]?.id || ''
+    initialSubjectId || ''
   );
   const [moduleNumber, setModuleNumber] = useState<number>(initialModuleNumber || 1);
   const [resourceType, setResourceType] = useState<ResourceType>('Notes');
@@ -49,16 +71,29 @@ export function UploadModal({
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [detectionState, setDetectionState] = useState<SubjectDetectionState>({
+    status: 'idle',
+  });
 
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const scanAbortRef = useRef<AbortController | null>(null);
+  const hasManualSubjectSelectionRef = useRef(false);
 
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen) {
+      scanAbortRef.current?.abort();
+      scanAbortRef.current = null;
+      return;
+    }
+
+    scanAbortRef.current?.abort();
+    scanAbortRef.current = null;
+    hasManualSubjectSelectionRef.current = false;
 
     void Promise.resolve().then(() => {
       setTitle('');
       setDescription('');
-      setSelectedSubjectId(initialSubjectId || subjects[0]?.id || '');
+      setSelectedSubjectId(initialSubjectId || '');
       setModuleNumber(initialModuleNumber ?? 1);
       setResourceType('Notes');
       setAcademicYear('Fall 2024-25 FAT');
@@ -66,6 +101,7 @@ export function UploadModal({
       setSelectedFile(null);
       setIsSubmitting(false);
       setError(null);
+      setDetectionState({ status: 'idle' });
 
       if (fileInputRef.current) {
         fileInputRef.current.value = '';
@@ -73,11 +109,21 @@ export function UploadModal({
     });
   }, [isOpen, initialSubjectId, initialModuleNumber, subjects]);
 
+  useEffect(() => {
+    return () => {
+      scanAbortRef.current?.abort();
+    };
+  }, []);
+
   const currentSubject = subjects.find((s) => s.id === selectedSubjectId);
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setError(null);
     setSelectedFile(null);
+    scanAbortRef.current?.abort();
+    scanAbortRef.current = null;
+    setDetectionState({ status: 'idle' });
+
     const file = e.target.files?.[0];
     if (!file) return;
 
@@ -121,6 +167,52 @@ export function UploadModal({
       size: sizeMB,
       format,
     });
+
+    hasManualSubjectSelectionRef.current = false;
+    if (!initialSubjectId) {
+      setSelectedSubjectId('');
+    }
+
+    const controller = new AbortController();
+    scanAbortRef.current = controller;
+    setDetectionState({ status: 'scanning' });
+
+    void (async () => {
+      let extractedText = '';
+      try {
+        extractedText = await extractTextFromFile(file, {
+          signal: controller.signal,
+        });
+      } catch (scanError) {
+        if (
+          controller.signal.aborted ||
+          (scanError instanceof DOMException && scanError.name === 'AbortError')
+        ) {
+          return;
+        }
+        // Fall back to filename matching when OCR/PDF parsing fails.
+        extractedText = '';
+      }
+
+      if (controller.signal.aborted) return;
+
+      const match = matchSubjectFromText(extractedText, file.name, subjects);
+      if (match) {
+        if (!hasManualSubjectSelectionRef.current) {
+          setSelectedSubjectId(match.subject.id);
+        }
+        setDetectionState({
+          status: 'matched',
+          subjectCode: match.subject.code,
+          matchedBy: match.matchedBy,
+        });
+      } else {
+        if (!hasManualSubjectSelectionRef.current && !initialSubjectId) {
+          setSelectedSubjectId('');
+        }
+        setDetectionState({ status: 'unmatched' });
+      }
+    })();
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -137,9 +229,14 @@ export function UploadModal({
       return;
     }
 
+    if (!selectedSubjectId) {
+      setError('Please choose the course before uploading.');
+      return;
+    }
+
     const subject = subjects.find((item) => item.id === selectedSubjectId);
     if (!subject) {
-      setError('Please select a valid subject.');
+      setError('Please choose a valid course.');
       return;
     }
 
@@ -371,15 +468,39 @@ export function UploadModal({
 
               {/* Subject Selection */}
               <div className="space-y-1.5">
-                <label className="font-bold text-[var(--text-main)] block">
-                  Subject / Course
-                </label>
+                <div className="flex items-center justify-between gap-2">
+                  <label className="font-bold text-[var(--text-main)] block">
+                    Subject / Course <span className="text-[#F97316]">*</span>
+                  </label>
+
+                  {detectionState.status === 'scanning' && (
+                    <span className="text-[11px] font-semibold text-[var(--accent-primary)]">
+                      Scanning file for course...
+                    </span>
+                  )}
+                  {detectionState.status === 'matched' && (
+                    <span className="text-[11px] font-semibold text-[#22C55E]">
+                      Auto-selected {detectionState.subjectCode} (via{' '}
+                      {MATCH_REASON_LABELS[detectionState.matchedBy]})
+                    </span>
+                  )}
+                  {detectionState.status === 'unmatched' && (
+                    <span className="text-[11px] font-semibold text-[#F97316]">
+                      Course not detected — please choose manually
+                    </span>
+                  )}
+                </div>
 
                 <select
+                  required
                   value={selectedSubjectId}
-                  onChange={(e) => setSelectedSubjectId(e.target.value)}
+                  onChange={(e) => {
+                    hasManualSubjectSelectionRef.current = true;
+                    setSelectedSubjectId(e.target.value);
+                  }}
                   className="w-full rounded-xl border-2 border-[var(--border-main)]/60 bg-[var(--bg-elevated)] p-2.5 text-xs font-bold text-[var(--text-main)] focus:border-[var(--accent-primary)] focus:outline-hidden cursor-pointer"
                 >
+                  <option value="">Choose the course</option>
                   {subjects.map((s) => (
                     <option key={s.id} value={s.id}>
                       {s.code} - {s.name}
@@ -493,10 +614,18 @@ export function UploadModal({
 
                 <button
                   type="submit"
-                  disabled={isSubmitting}
-                  className="mic-btn-tactile inline-flex items-center gap-2 rounded-lg bg-[#22C55E] px-5 py-2 font-mono text-xs font-extrabold text-[#09090B] hover:bg-[#4ADE80] disabled:opacity-50 cursor-pointer"
+                  disabled={
+                    isSubmitting ||
+                    detectionState.status === 'scanning' ||
+                    !selectedSubjectId
+                  }
+                  className="mic-btn-tactile inline-flex items-center gap-2 rounded-lg bg-[#22C55E] px-5 py-2 font-mono text-xs font-extrabold text-[#09090B] hover:bg-[#4ADE80] disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
                 >
-                  {isSubmitting ? 'Saving...' : 'Save Draft'}
+                  {isSubmitting
+                    ? 'Saving...'
+                    : detectionState.status === 'scanning'
+                      ? 'Scanning...'
+                      : 'Save Draft'}
                 </button>
               </div>
             </form>

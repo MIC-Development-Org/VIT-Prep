@@ -1,0 +1,117 @@
+const IMAGE_EXTENSIONS = new Set(['png', 'jpg', 'jpeg', 'webp']);
+const MAX_PDF_TEXT_PAGES = 2;
+const MIN_EMBEDDED_PDF_TEXT_LENGTH = 20;
+
+function getFileExtension(filename: string): string {
+  return filename.split('.').pop()?.toLowerCase() ?? '';
+}
+
+function throwIfAborted(signal?: AbortSignal): void {
+  if (signal?.aborted) {
+    throw new DOMException('Text extraction aborted', 'AbortError');
+  }
+}
+
+async function runOcr(
+  source: File | HTMLCanvasElement,
+  signal?: AbortSignal,
+): Promise<string> {
+  throwIfAborted(signal);
+  const { createWorker } = await import('tesseract.js');
+  throwIfAborted(signal);
+
+  const worker = await createWorker('eng');
+  try {
+    throwIfAborted(signal);
+    const { data } = await worker.recognize(source);
+    return data.text?.trim() ?? '';
+  } finally {
+    await worker.terminate();
+  }
+}
+
+async function extractTextFromPdf(
+  file: File,
+  signal?: AbortSignal,
+): Promise<string> {
+  throwIfAborted(signal);
+  const pdfjs = await import('pdfjs-dist');
+  pdfjs.GlobalWorkerOptions.workerSrc = new URL(
+    'pdfjs-dist/build/pdf.worker.min.mjs',
+    import.meta.url,
+  ).toString();
+
+  const data = new Uint8Array(await file.arrayBuffer());
+  throwIfAborted(signal);
+
+  const loadingTask = pdfjs.getDocument({ data });
+  const pdf = await loadingTask.promise;
+
+  try {
+    const pagesToRead = Math.min(pdf.numPages, MAX_PDF_TEXT_PAGES);
+    const pageTexts: string[] = [];
+
+    for (let pageNum = 1; pageNum <= pagesToRead; pageNum += 1) {
+      throwIfAborted(signal);
+      const page = await pdf.getPage(pageNum);
+      const textContent = await page.getTextContent();
+      const text = textContent.items
+        .map((item) => ('str' in item && typeof item.str === 'string' ? item.str : ''))
+        .join(' ')
+        .trim();
+      if (text) {
+        pageTexts.push(text);
+      }
+    }
+
+    const embeddedText = pageTexts.join('\n').trim();
+    if (embeddedText.length >= MIN_EMBEDDED_PDF_TEXT_LENGTH || pdf.numPages === 0) {
+      return embeddedText;
+    }
+
+    // Scanned PDF fallback: render page 1 to an offscreen canvas and run OCR.
+    throwIfAborted(signal);
+    const firstPage = await pdf.getPage(1);
+    const viewport = firstPage.getViewport({ scale: 2 });
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.ceil(viewport.width);
+    canvas.height = Math.ceil(viewport.height);
+
+    try {
+      await firstPage.render({ canvas, viewport }).promise;
+      const ocrText = await runOcr(canvas, signal);
+      return [embeddedText, ocrText].filter(Boolean).join('\n').trim();
+    } finally {
+      canvas.width = 0;
+      canvas.height = 0;
+    }
+  } finally {
+    await loadingTask.destroy();
+  }
+}
+
+/**
+ * Extracts text from a PDF or image file in the browser for subject detection.
+ * Returns an empty string for unsupported formats (such as PPTX/DOCX).
+ */
+export async function extractTextFromFile(
+  file: File,
+  options?: { signal?: AbortSignal },
+): Promise<string> {
+  if (typeof window === 'undefined') {
+    return '';
+  }
+
+  const ext = getFileExtension(file.name);
+  const signal = options?.signal;
+
+  if (ext === 'pdf' || file.type === 'application/pdf') {
+    return extractTextFromPdf(file, signal);
+  }
+
+  if (IMAGE_EXTENSIONS.has(ext) || file.type.startsWith('image/')) {
+    return runOcr(file, signal);
+  }
+
+  return '';
+}
