@@ -19,12 +19,23 @@ import {
   getObjectPrefix,
   uploadObject,
 } from '@/lib/storage';
+import { serveSecondaryResourceFile } from '@/lib/secondary-resource-file';
 
 type RouteContext = {
   params: Promise<{ resourceId: string }>;
 };
 
 const MAX_MULTIPART_SIZE = MAX_FILE_SIZE + 1024 * 1024;
+
+export async function GET(request: Request, context: RouteContext) {
+  const { resourceId } = await context.params;
+  return serveSecondaryResourceFile(request, resourceId, false);
+}
+
+export async function HEAD(request: Request, context: RouteContext) {
+  const { resourceId } = await context.params;
+  return serveSecondaryResourceFile(request, resourceId, true);
+}
 
 function response(body: unknown, status: number) {
   return NextResponse.json(body, {

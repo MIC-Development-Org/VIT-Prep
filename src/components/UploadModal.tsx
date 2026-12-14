@@ -58,8 +58,7 @@ export function UploadModal({
   );
   const [moduleNumber, setModuleNumber] = useState<number>(initialModuleNumber || 1);
   const [resourceType, setResourceType] = useState<ResourceType>('Notes');
-  const [uploadSource, setUploadSource] =
-    useState<ResourceSource>('mongodb-b2');
+  const uploadSource: ResourceSource = 'mongodb-dropbox';
   const [academicYear, setAcademicYear] = useState<string>('Fall 2024-25 FAT');
   const [slot, setSlot] = useState<string>('A1 + TA1');
   const [selectedFile, setSelectedFile] = useState<{
@@ -255,11 +254,7 @@ export function UploadModal({
       formData.set('academicYear', resourceType === 'PYQ' ? academicYear : '');
       formData.set('slot', resourceType === 'PYQ' ? slot : '');
 
-      const endpoint =
-        uploadSource === 'mongodb-dropbox'
-          ? '/api/mongodb-dropbox/upload'
-          : '/api/upload/file';
-      const response = await fetch(endpoint, {
+      const response = await fetch('/api/mongodb-dropbox/upload', {
         method: 'POST',
         body: formData,
       });
@@ -392,23 +387,6 @@ export function UploadModal({
                   {error}
                 </div>
               )}
-
-              <div className="space-y-1.5">
-                <label className="font-bold text-[var(--text-main)] block">
-                  Storage destination
-                </label>
-                <select
-                  value={uploadSource}
-                  onChange={(event) =>
-                    setUploadSource(event.target.value as ResourceSource)
-                  }
-                  disabled={isSubmitting}
-                  className="w-full rounded-xl border-2 border-[var(--border-main)]/60 bg-[var(--bg-elevated)] p-2.5 text-xs font-bold text-[var(--text-main)]"
-                >
-                  <option value="mongodb-b2">MongoDB + B2 (default)</option>
-                  <option value="mongodb-dropbox">MongoDB + Dropbox</option>
-                </select>
-              </div>
 
               {/* File Upload Zone */}
               <div className="space-y-1.5">

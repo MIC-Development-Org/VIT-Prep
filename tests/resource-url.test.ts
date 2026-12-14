@@ -12,6 +12,13 @@ test('resource delivery URLs contain only canonical application UUIDs', () => {
   );
 });
 
+test('Dropbox resource files use the common resource delivery route', () => {
+  assert.equal(
+    resourceDownloadPath(resourceId, 'PV', 'mongodb-dropbox'),
+    `/api/resources/${resourceId}/file?operation=PV`,
+  );
+});
+
 test('non-UUID ids and storage keys cannot be used as delivery URLs', () => {
   assert.equal(isResourceId('res-mic-1'), false);
   assert.equal(isResourceId('uploads/owner/private.pdf'), false);

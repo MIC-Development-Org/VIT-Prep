@@ -32,9 +32,10 @@ Resources use explicit source identifiers:
 - `mongodb-dropbox`: MongoDB metadata and Dropbox object storage
 
 Legacy `s3` and `postgres-b2` tags are accepted when reading older resource
-records and are treated as the primary MongoDB + B2 source. Demo records remain
-`mock`; old demo identifiers are not resolved as MongoDB resources, and demo
-MEGA links are not converted into Dropbox resources.
+records and are treated as the primary MongoDB + B2 source. Static demo file
+records are no longer loaded into the catalog; old demo identifiers are not
+resolved as MongoDB resources, and demo MEGA links are not converted into
+Dropbox resources.
 
 The UI loads the primary and Dropbox catalogs independently. A failure from one
 catalog does not remove resources already loaded from the other.
@@ -45,7 +46,8 @@ catalog does not remove resources already loaded from the other.
 - `POST /api/upload/file`: primary MongoDB/B2 upload
 - `GET /api/mongodb-dropbox/resources`: MongoDB/Dropbox catalog
 - `POST /api/mongodb-dropbox/upload`: MongoDB/Dropbox upload
-- `/api/mongodb-dropbox/resources/<uuid>/file`: secondary preview/download
+- `GET|HEAD /api/resources/<uuid>/file`: Dropbox preview/download
+- `POST /api/mongodb-dropbox/resources/<uuid>/file`: Dropbox file replacement
 - `/api/mongodb-dropbox/resources/<uuid>`: secondary lifecycle transitions
 - `/api/mongodb-dropbox/resources/<uuid>/reports`: secondary reports
 - `/api/mongodb-dropbox/reports/<id>`: secondary report moderation
@@ -83,6 +85,25 @@ npm run db:migrate:mongodb
 This idempotent task creates secondary resource, report, review-event, subject,
 and migration-history collections and indexes. It does not import historical
 PostgreSQL rows or migrate PostgreSQL sessions.
+
+For the temporary Dropbox PYQ test fixtures, the owner/status preparation
+script matches PDF basenames from
+`.tmp/mic-pyqs-import/downloaded_pdfs` against active `mongodb-dropbox`
+resources. It resolves `system@vitprep.mic.org` in the primary users
+collection, creating an enabled `contributor` user named `Internal System
+Service` if absent, then sets matching resource ownership and approval metadata
+in the secondary database. The user record has no linked authentication
+provider or session; the script does not make this service email sign-in
+capable. It does not modify or delete Dropbox files. Run it first as a
+read-only dry run, then explicitly confirm test-database writes:
+
+```sh
+npm run db:test:prepare-dropbox-pyqs
+npm run db:test:prepare-dropbox-pyqs -- --apply --confirm-test-db
+```
+
+Unmatched local PDFs are reported and left unchanged; ambiguous filename
+matches or resources already withdrawn, archived, or deleted stop the run.
 
 Run the live secondary API test while the local Next.js server is running:
 

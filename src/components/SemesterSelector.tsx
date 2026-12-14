@@ -7,8 +7,7 @@ import {
   useMotionTemplate,
   AnimatePresence,
 } from 'framer-motion';
-import { Subject, Resource, ResourceSourceFilter } from '@/types';
-import { filterResourcesBySource } from '@/lib/resource-source';
+import { Subject, Resource } from '@/types';
 import {
   BookOpenIcon,
   CheckBadgeIcon,
@@ -19,8 +18,6 @@ import { MicHexLogo } from './MicHexLogo';
 interface CourseCatalogProps {
   subjects: Subject[];
   resources: Resource[];
-  resourceSourceFilter: ResourceSourceFilter;
-  onResourceSourceFilterChange: (source: ResourceSourceFilter) => void;
   onSelectSubject: (subject: Subject) => void;
   searchQuery: string;
   onSearchChange: (query: string) => void;
@@ -80,8 +77,6 @@ function getSchoolFolderTheme(department: string) {
 export function SemesterSelector({
   subjects,
   resources,
-  resourceSourceFilter,
-  onResourceSourceFilterChange,
   onSelectSubject,
   searchQuery,
   onSearchChange,
@@ -137,25 +132,7 @@ export function SemesterSelector({
   const allApprovedResources = resources.filter(
     (resource) => resource.status === 'APR' || resource.status === 'ARC',
   );
-  const approvedResources = filterResourcesBySource(
-    allApprovedResources,
-    resourceSourceFilter,
-  );
-  const sourceOptions: { id: ResourceSourceFilter; label: string }[] = [
-    { id: 'all', label: `All files (${allApprovedResources.length})` },
-    {
-      id: 'mongodb-b2',
-      label: `MongoDB + B2 / S3 (${allApprovedResources.filter((r) => r.source === 'mongodb-b2' || r.source === 'postgres-b2' || r.source === 's3').length})`,
-    },
-    {
-      id: 'mongodb-dropbox',
-      label: `MongoDB + Dropbox (${allApprovedResources.filter((r) => r.source === 'mongodb-dropbox').length})`,
-    },
-    {
-      id: 'mock',
-      label: `Demo files (${allApprovedResources.filter((r) => r.source === 'mock').length})`,
-    },
-  ];
+  const approvedResources = allApprovedResources;
 
   const totalCat1 = approvedResources.filter((r) =>
     /cat[\s-]*1/i.test(r.academicYear || r.title)
@@ -169,13 +146,6 @@ export function SemesterSelector({
 
   const filteredSubjects = subjects.filter((subject) => {
     const query = searchQuery.trim().toLowerCase();
-
-    if (
-      resourceSourceFilter !== 'all' &&
-      !approvedResources.some((resource) => resource.subjectId === subject.id)
-    ) {
-      return false;
-    }
 
     if (showPinnedOnly && !bookmarkedIds.includes(subject.id)) {
       return false;
@@ -550,28 +520,6 @@ export function SemesterSelector({
             </div>
           </div>
 
-          {/* Storage Source Filter */}
-          <div className="flex flex-wrap items-center gap-1.5 border-t border-dashed border-[var(--border-main)]/40 pt-3">
-            <span className="mr-1 flex items-center gap-1 font-mono text-[11px] font-bold text-[var(--text-sub)]">
-              <FilterIcon className="h-3.5 w-3.5" /> Storage:
-            </span>
-            {sourceOptions.map((option) => (
-              <button
-                key={option.id}
-                type="button"
-                aria-pressed={resourceSourceFilter === option.id}
-                onClick={() => onResourceSourceFilterChange(option.id)}
-                className={`rounded-md border px-2.5 py-1 font-mono text-[11px] font-extrabold transition-all cursor-pointer ${
-                  resourceSourceFilter === option.id
-                    ? 'border-[var(--border-main)] bg-[var(--accent-primary)] text-[var(--accent-primary-text)]'
-                    : 'border-[var(--border-main)]/40 bg-[var(--bg-elevated)] text-[var(--text-sub)] hover:text-[var(--text-main)]'
-                }`}
-              >
-                {option.label}
-              </button>
-            ))}
-          </div>
-
           {/* Interactive VIT FFCS Timetable Slot Matrix Drawer */}
           <AnimatePresence>
             {showSlotMatrix && (
@@ -644,11 +592,7 @@ export function SemesterSelector({
               No matching course folders
             </h3>
             <p className="mx-auto mt-1 max-w-sm text-xs font-medium text-[var(--text-sub)]">
-              {resourceSourceFilter === 'mongodb-b2'
-                ? 'No MongoDB + B2 files are currently available for the selected filters.'
-                : resourceSourceFilter === 'mongodb-dropbox'
-                  ? 'No MongoDB + Dropbox files are currently available for the selected filters.'
-                  : 'Try resetting your FFCS slot selections, search query, or school filter.'}
+              Try resetting your FFCS slot selections, search query, or school filter.
             </p>
             <button
               type="button"

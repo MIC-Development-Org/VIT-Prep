@@ -5,11 +5,9 @@ import { motion } from 'framer-motion';
 import {
   Subject,
   Resource,
-  ResourceSourceFilter,
   ResourceType,
 } from '@/types';
 import { isResourceId, resourceDownloadPath } from '@/lib/resource-url';
-import { filterResourcesBySource } from '@/lib/resource-source';
 import {
   FileTextIcon,
   CheckBadgeIcon,
@@ -23,7 +21,6 @@ import {
 interface SubjectViewProps {
   subject: Subject;
   resources: Resource[];
-  resourceSourceFilter: ResourceSourceFilter;
   onBack: () => void;
   onPreviewResource: (resource: Resource) => void;
   onReportResource: (resource: Resource) => void;
@@ -33,7 +30,6 @@ interface SubjectViewProps {
 export function SubjectView({
   subject,
   resources,
-  resourceSourceFilter,
   onBack,
   onPreviewResource,
   onReportResource,
@@ -47,10 +43,7 @@ export function SubjectView({
   const [downloadedIds, setDownloadedIds] = useState<Record<string, boolean>>({});
 
   // Filter approved resources for this subject
-  const subjectResources = filterResourcesBySource(
-    resources,
-    resourceSourceFilter,
-  ).filter(
+  const subjectResources = resources.filter(
     (r) =>
       r.subjectId === subject.id &&
       (r.status === 'APR' || r.status === 'ARC')
@@ -513,11 +506,9 @@ export function SubjectView({
                       <span>•</span>
                       <span>By {res.uploaderName}</span>
                       <span className="rounded border border-[var(--border-main)]/40 bg-[var(--bg-elevated)] px-2 py-0.5 text-[10px] font-bold text-[var(--text-sub)]">
-                        {res.source === 'mock'
-                          ? 'Demo data'
-                          : res.source === 'mongodb-dropbox'
-                            ? 'MongoDB + Dropbox'
-                            : 'MongoDB + B2'}
+                        {res.source === 'mongodb-dropbox'
+                          ? 'MongoDB + Dropbox'
+                          : 'MongoDB + B2'}
                       </span>
                     </div>
                   </div>
@@ -536,6 +527,39 @@ export function SubjectView({
                       >
                         <EyeIcon className="h-3.5 w-3.5" />
                         Preview
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (
+                            !isResourceId(res.id) ||
+                            res.fileFormat !== 'pdf' ||
+                            !res.canPreview
+                          ) {
+                            return;
+                          }
+                          window.open(
+                            resourceDownloadPath(
+                              res.id,
+                              'PV',
+                              res.source === 'mongodb-dropbox'
+                                ? 'mongodb-dropbox'
+                                : 'mongodb-b2',
+                            ),
+                            '_blank',
+                            'noopener,noreferrer',
+                          );
+                        }}
+                        disabled={
+                          !isResourceId(res.id) ||
+                          res.fileFormat !== 'pdf' ||
+                          !res.canPreview
+                        }
+                        className="mic-btn-tactile inline-flex items-center gap-1.5 rounded-lg bg-[var(--bg-elevated)] px-3.5 py-1.5 font-mono text-xs font-extrabold text-[var(--text-main)] disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
+                        title="Open PDF in a new tab"
+                      >
+                        Open
                       </button>
 
                       <button
@@ -583,13 +607,8 @@ export function SubjectView({
                     <button
                       type="button"
                       onClick={() => onReportResource(res)}
-                      disabled={res.source === 'mock'}
                       className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 font-mono text-xs font-bold text-[var(--text-sub)] transition-colors hover:bg-[#F97316]/15 hover:text-[#F97316] disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
-                      title={
-                        res.source === 'mock'
-                          ? 'Demo records cannot be reported.'
-                          : 'Report incorrect or duplicate resource'
-                      }
+                      title="Report incorrect or duplicate resource"
                     >
                       <FlagIcon className="h-3.5 w-3.5" />
                       Report

@@ -16,7 +16,7 @@ export function resourceDownloadPath(
     throw new Error('Resource ID is invalid.');
   }
   if (source === 'mongodb-dropbox') {
-    return `/api/mongodb-dropbox/resources/${resourceId.toLowerCase()}/file?operation=${operation}`;
+    return `/api/resources/${resourceId.toLowerCase()}/file?operation=${operation}`;
   }
   if (operation === 'DW') {
     return `/api/upload/download/${resourceId.toLowerCase()}?operation=DW`;

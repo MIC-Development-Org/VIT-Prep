@@ -8,14 +8,10 @@ import {
   Resource,
   ModerationLog,
   ReviewInvitation,
-  ResourceSourceFilter,
   UserReport,
 } from '@/types';
 import { useTheme } from '@/lib/use-theme';
-import {
-  INITIAL_RESOURCES,
-  INITIAL_SUBJECTS,
-} from '@/data/mockData';
+import { INITIAL_SUBJECTS } from '@/data/mockData';
 import { Navbar } from '@/components/Navbar';
 import { SemesterSelector } from '@/components/SemesterSelector';
 import { SubjectView } from '@/components/SubjectView';
@@ -137,13 +133,11 @@ export default function Home() {
   const [currentRole, setCurrentRole] = useState<UserRole | null>(null);
   const [currentUserName, setCurrentUserName] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<'browse' | 'my-uploads' | 'moderator' | 'admin'>('browse');
-  const [resourceSourceFilter, setResourceSourceFilter] =
-    useState<ResourceSourceFilter>('all');
   const [theme, handleToggleTheme] = useTheme();
   const [searchQuery, setSearchQuery] = useState('');
 
   const [subjects, setSubjects] = useState<Subject[]>(INITIAL_SUBJECTS);
-  const [resources, setResources] = useState<Resource[]>(INITIAL_RESOURCES);
+  const [resources, setResources] = useState<Resource[]>([]);
   const [accountLoadError, setAccountLoadError] = useState<string | null>(null);
   const [primaryResourceError, setPrimaryResourceError] =
     useState<string | null>(null);
@@ -212,7 +206,6 @@ export default function Home() {
         }
         if (!active) return;
         setResources((previous) => [
-          ...INITIAL_RESOURCES,
           ...previous.filter(
             (resource) => resource.source === 'mongodb-dropbox',
           ),
@@ -367,7 +360,6 @@ export default function Home() {
       ),
     ]);
     setResources((previous) => [
-      ...INITIAL_RESOURCES,
       ...(legacyResult.status === 'fulfilled'
         ? previous.filter(
             (resource) => resource.source === 'mongodb-dropbox',
@@ -420,7 +412,7 @@ export default function Home() {
   // Handlers for Upload
   const handleUploadSuccess = (newResource: Resource) => {
     setResources((prev) => [
-      { ...newResource, source: newResource.source ?? 'mongodb-b2' },
+      { ...newResource, source: newResource.source ?? 'mongodb-dropbox' },
       ...prev,
     ]);
     alert(`Draft saved: "${newResource.title}". Submit it for review from My Uploads when ready.`);
@@ -1080,7 +1072,6 @@ export default function Home() {
               <SubjectView
                 subject={selectedSubject}
                 resources={resources}
-                resourceSourceFilter={resourceSourceFilter}
                 onBack={() => setSelectedSubject(null)}
                 onPreviewResource={(res: Resource) => setPreviewResource(res)}
                 onReportResource={(res: Resource) => setReportTargetResource(res)}
@@ -1090,8 +1081,6 @@ export default function Home() {
               <SemesterSelector
                 subjects={subjects}
                 resources={resources}
-                resourceSourceFilter={resourceSourceFilter}
-                onResourceSourceFilterChange={setResourceSourceFilter}
                 onSelectSubject={handleSelectSubject}
                 searchQuery={searchQuery}
                 onSearchChange={setSearchQuery}
@@ -1193,9 +1182,8 @@ export default function Home() {
           <div className="flex items-center gap-3 font-mono text-[11px] font-bold">
             <span className="flex items-center gap-1.5 text-[#22C55E]">
               <span className="h-2 w-2 rounded-full bg-[#22C55E]" />
-              VIT VERIFIED VAULT
+
             </span>
-            <span>•</span>
             <span>PRESS CTRL+K TO JUMP</span>
           </div>
         </div>
