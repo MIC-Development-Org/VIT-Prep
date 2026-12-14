@@ -130,7 +130,7 @@ export function ContributorDashboard({
       accent: 'text-[var(--text-main)]',
     },
     {
-      label: 'Approved & Verified',
+      label: 'Published',
       value: approvedCount,
       accent: 'text-[#22C55E]',
     },
@@ -201,7 +201,7 @@ export function ContributorDashboard({
                 My Submissions &amp; Status
               </h1>
               <p className="mt-1.5 max-w-xl text-xs leading-relaxed text-[var(--text-sub)] sm:text-sm">
-                Track review progress, read moderator feedback, and monitor your verified VIT-Prep contributions.
+                Track review progress, read moderator feedback, and monitor your contributions.
               </p>
             </div>
           </div>
@@ -282,7 +282,7 @@ export function ContributorDashboard({
                     return (
                       <span className="inline-flex items-center gap-1 rounded-md bg-[#22C55E]/15 border border-[#22C55E]/40 text-[#22C55E] px-2.5 py-0.5 font-mono text-xs font-extrabold">
                         <CheckBadgeIcon className="w-3.5 h-3.5" />
-                        Approved &amp; Live
+                        Published
                       </span>
                     );
                   case 'DFT':

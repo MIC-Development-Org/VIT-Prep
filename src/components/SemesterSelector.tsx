@@ -275,8 +275,8 @@ export function SemesterSelector({
 </motion.h1>
 
             <p className="mx-auto max-w-2xl text-sm font-medium leading-relaxed text-[var(--text-sub)] sm:text-base">
-              Slot-indexed CAT-1, CAT-2, and FAT question papers alongside
-              module-wise notes—verified by MIC student leads.
+              Browse slot-indexed CAT-1, CAT-2, and FAT question papers alongside
+              module-wise notes.
             </p>
 
             {/* Theme-Aware Tactile Search Bar */}
@@ -753,7 +753,7 @@ export function SemesterSelector({
                   <div className="flex items-center justify-between border-t-2 border-[var(--border-main)] bg-[var(--bg-elevated)] px-4 py-2.5 transition-colors duration-200">
                     <span className="flex items-center gap-1.5 font-mono text-xs font-extrabold text-[#22C55E]">
                       <CheckBadgeIcon className="h-4 w-4 text-[#22C55E]" />
-                      {subjectResources.length} verified files
+                      {subjectResources.length} resources
                     </span>
 
                     <span className="font-mono text-xs font-extrabold text-[var(--text-sub)] group-hover:text-[var(--accent-primary)]">

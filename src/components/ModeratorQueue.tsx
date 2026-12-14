@@ -92,7 +92,7 @@ export function ModeratorQueue({
               Moderation Review Queue
             </h1>
             <p className="text-xs sm:text-sm text-[var(--text-sub)]">
-              Review student uploads, verify syllabus alignment, issue Verified badges, and track audit history.
+              Review student uploads, manage publication decisions, and track audit history.
             </p>
           </div>
 

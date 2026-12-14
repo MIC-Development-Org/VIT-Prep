@@ -792,7 +792,7 @@ export default function Home() {
               ...r,
               status: 'APR',
               isVerified: true,
-              moderatorNotes: 'Verified syllabus alignment and academic integrity.',
+              moderatorNotes: 'Reviewed syllabus alignment and academic integrity.',
             }
           : r
       )
@@ -1176,7 +1176,7 @@ export default function Home() {
               VIT-Prep 2.0
             </span>
             <span>•</span>
-            <span>MIC Development — Centralized Study Resource &amp; Exam Vault</span>
+            <span>Course resources shared by contributors</span>
           </div>
 
           <div className="flex items-center gap-3 font-mono text-[11px] font-bold">

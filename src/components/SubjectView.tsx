@@ -39,7 +39,7 @@ export function SubjectView({
   const [selectedType, setSelectedType] = useState<ResourceType | 'all'>('all');
   const [selectedSlot, setSelectedSlot] = useState<string>('all');
   const [selectedYear, setSelectedYear] = useState<string>('all');
-  const [onlyVerified, setOnlyVerified] = useState(false);
+  const [onlyReviewed, setOnlyReviewed] = useState(false);
   const [downloadedIds, setDownloadedIds] = useState<Record<string, boolean>>({});
 
   // Filter approved resources for this subject
@@ -49,7 +49,7 @@ export function SubjectView({
       (r.status === 'APR' || r.status === 'ARC')
   );
 
-  const verifiedCount = subjectResources.filter((r) => r.isVerified).length;
+  const reviewedCount = subjectResources.filter((r) => r.isVerified).length;
 
   const availableSlots = useMemo(() => {
     return Array.from(
@@ -76,7 +76,7 @@ export function SubjectView({
     if (selectedType !== 'all' && r.resourceType !== selectedType) return false;
     if (selectedSlot !== 'all' && r.slot !== selectedSlot) return false;
     if (selectedYear !== 'all' && r.academicYear !== selectedYear) return false;
-    if (onlyVerified && !r.isVerified) return false;
+    if (onlyReviewed && !r.isVerified) return false;
     return true;
   });
 
@@ -155,7 +155,7 @@ export function SubjectView({
     selectedType !== 'all' ||
     selectedSlot !== 'all' ||
     selectedYear !== 'all' ||
-    onlyVerified;
+    onlyReviewed;
 
   return (
     <div className="space-y-6">
@@ -191,7 +191,7 @@ export function SubjectView({
             </span>
           </div>
           <span className="font-mono text-[11px] font-extrabold text-[#22C55E]">
-            {verifiedCount} VERIFIED FILES
+            {reviewedCount} REVIEWED FILES
           </span>
         </div>
 
@@ -231,10 +231,10 @@ export function SubjectView({
 
             <div className="rounded-xl border-2 border-[#22C55E]/60 bg-[#22C55E]/15 p-4">
               <p className="font-mono text-[10px] font-extrabold uppercase tracking-wider text-[#22C55E]">
-                Verified
+                Reviewed
               </p>
               <p className="mt-1 font-mono text-3xl font-extrabold text-[#22C55E]">
-                {verifiedCount}
+                {reviewedCount}
               </p>
             </div>
           </div>
@@ -414,11 +414,11 @@ export function SubjectView({
             <label className="flex cursor-pointer items-center gap-2 font-mono text-xs font-bold text-[var(--text-main)]">
               <input
                 type="checkbox"
-                checked={onlyVerified}
-                onChange={(e) => setOnlyVerified(e.target.checked)}
+                checked={onlyReviewed}
+                onChange={(e) => setOnlyReviewed(e.target.checked)}
                 className="h-4 w-4 rounded border-[var(--border-main)] accent-[#22C55E]"
               />
-              Verified only
+              Reviewed only
             </label>
 
             {hasActiveFilters && (
@@ -429,7 +429,7 @@ export function SubjectView({
                   setSelectedType('all');
                   setSelectedSlot('all');
                   setSelectedYear('all');
-                  setOnlyVerified(false);
+                  setOnlyReviewed(false);
                 }}
                 className="ml-auto font-mono text-xs font-extrabold text-[#F97316] hover:underline cursor-pointer"
               >
@@ -484,7 +484,7 @@ export function SubjectView({
                       {res.isVerified && (
                         <span className="inline-flex items-center gap-1 rounded-md border border-[#22C55E]/50 bg-[#22C55E]/15 px-2.5 py-0.5 font-mono text-[11px] font-extrabold text-[#22C55E]">
                           <CheckBadgeIcon className="h-3.5 w-3.5" />
-                          Verified
+                          Reviewed
                         </span>
                       )}
                     </div>

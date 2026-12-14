@@ -62,11 +62,11 @@ export function Navbar({
           <div className="flex items-center gap-2.5 font-mono text-[11px] font-bold text-[var(--text-sub)]">
             <span className="inline-flex items-center gap-1.5 text-[var(--text-main)] font-extrabold">
               <span className="h-2 w-2 rounded-full bg-[#22C55E]" />
-              SYS://MIC-VAULT
+              SYS://VIT-PREP
             </span>
             <span className="hidden sm:inline">•</span>
             <span className="hidden sm:inline">
-              VIT CHENNAI / VELLORE • AY 2026–27 EXAM ARCHIVE
+              COURSE RESOURCES • AY 2026–27
             </span>
           </div>
 

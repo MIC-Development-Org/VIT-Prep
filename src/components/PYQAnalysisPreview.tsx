@@ -59,7 +59,7 @@ export function PYQAnalysisPreview({ subjectCode }: PYQAnalysisPreviewProps) {
       </div>
 
       <p className="text-xs text-[#475569]">
-        Extracted from verified CAT-1, CAT-2, and FAT question papers for{' '}
+        Based on CAT-1, CAT-2, and FAT question papers for{' '}
         <span className="font-mono font-bold text-[#081B4B]">{subjectCode}</span>:
       </p>
 

@@ -8,7 +8,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Electronics Engineering (SENSE)",
-    "description": "Official curriculum syllabus and verified examination repository for BECE204L.",
+    "description": "Course information and resources for BECE204L.",
     "modules": [
       {
         "id": "bece204l-m1",
@@ -69,7 +69,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Computer Science & Engineering (SCOPE)",
-    "description": "Official curriculum syllabus and verified examination repository for BCSE308L.",
+    "description": "Course information and resources for BCSE308L.",
     "modules": [
       {
         "id": "bcse308l-m1",
@@ -130,7 +130,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Computer Science & Engineering (SCOPE)",
-    "description": "Official curriculum syllabus and verified examination repository for BCSE205L.",
+    "description": "Course information and resources for BCSE205L.",
     "modules": [
       {
         "id": "bcse205l-m1",
@@ -191,7 +191,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Electronics Engineering (SENSE)",
-    "description": "Official curriculum syllabus and verified examination repository for BECE102L.",
+    "description": "Course information and resources for BECE102L.",
     "modules": [
       {
         "id": "bece102l-m1",
@@ -252,7 +252,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "Department of Mathematics (SAS)",
-    "description": "Official curriculum syllabus and verified examination repository for BMAT201L.",
+    "description": "Course information and resources for BMAT201L.",
     "modules": [
       {
         "id": "bmat201l-m1",
@@ -313,7 +313,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "Department of Chemistry (SAS)",
-    "description": "Official curriculum syllabus and verified examination repository for BCHY101L.",
+    "description": "Course information and resources for BCHY101L.",
     "modules": [
       {
         "id": "bchy101l-m1",
@@ -374,7 +374,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Computer Science & Engineering (SCOPE)",
-    "description": "Official curriculum syllabus and verified examination repository for BCSE202L.",
+    "description": "Course information and resources for BCSE202L.",
     "modules": [
       {
         "id": "bcse202l-m1",
@@ -435,7 +435,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Computer Science & Engineering (SCOPE)",
-    "description": "Official curriculum syllabus and verified examination repository for BCSE302L.",
+    "description": "Course information and resources for BCSE302L.",
     "modules": [
       {
         "id": "bcse302l-m1",
@@ -496,7 +496,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Computer Science & Engineering (SCOPE)",
-    "description": "Official curriculum syllabus and verified examination repository for BCSE304L.",
+    "description": "Course information and resources for BCSE304L.",
     "modules": [
       {
         "id": "bcse304l-m1",
@@ -557,7 +557,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "Department of Physics (SAS)",
-    "description": "Official curriculum syllabus and verified examination repository for BPHY101L.",
+    "description": "Course information and resources for BPHY101L.",
     "modules": [
       {
         "id": "bphy101l-m1",
@@ -618,7 +618,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "Department of Mathematics (SAS)",
-    "description": "Official curriculum syllabus and verified examination repository for BMAT102L.",
+    "description": "Course information and resources for BMAT102L.",
     "modules": [
       {
         "id": "bmat102l-m1",
@@ -679,7 +679,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Electrical Engineering (SELECT)",
-    "description": "Official curriculum syllabus and verified examination repository for BEEE102L.",
+    "description": "Course information and resources for BEEE102L.",
     "modules": [
       {
         "id": "beee102l-m1",
@@ -740,7 +740,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Electrical Engineering (SELECT)",
-    "description": "Official curriculum syllabus and verified examination repository for BAEEE101.",
+    "description": "Course information and resources for BAEEE101.",
     "modules": [
       {
         "id": "baeee101-m1",
@@ -801,7 +801,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Computer Science & Engineering (SCOPE)",
-    "description": "Official curriculum syllabus and verified examination repository for BCSE301L.",
+    "description": "Course information and resources for BCSE301L.",
     "modules": [
       {
         "id": "bcse301l-m1",
@@ -862,7 +862,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Social Sciences & Languages (SSL)",
-    "description": "Official curriculum syllabus and verified examination repository for BENG101L.",
+    "description": "Course information and resources for BENG101L.",
     "modules": [
       {
         "id": "beng101l-m1",
@@ -923,7 +923,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "Department of Mathematics (SAS)",
-    "description": "Official curriculum syllabus and verified examination repository for BMAT202L.",
+    "description": "Course information and resources for BMAT202L.",
     "modules": [
       {
         "id": "bmat202l-m1",
@@ -984,7 +984,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Computer Science & Engineering (SCOPE)",
-    "description": "Official curriculum syllabus and verified examination repository for BCSE303L.",
+    "description": "Course information and resources for BCSE303L.",
     "modules": [
       {
         "id": "bcse303l-m1",
@@ -1045,7 +1045,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Computer Science & Engineering (SCOPE)",
-    "description": "Official curriculum syllabus and verified examination repository for BCSE309L.",
+    "description": "Course information and resources for BCSE309L.",
     "modules": [
       {
         "id": "bcse309l-m1",
@@ -1106,7 +1106,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "Department of Mathematics (SAS)",
-    "description": "Official curriculum syllabus and verified examination repository for BMAT101L.",
+    "description": "Course information and resources for BMAT101L.",
     "modules": [
       {
         "id": "bmat101l-m1",
@@ -1167,7 +1167,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "Department of Mathematics (SAS)",
-    "description": "Official curriculum syllabus and verified examination repository for BAMAT101.",
+    "description": "Course information and resources for BAMAT101.",
     "modules": [
       {
         "id": "bamat101-m1",
@@ -1228,7 +1228,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Computer Science & Engineering (SCOPE)",
-    "description": "Official curriculum syllabus and verified examination repository for BCSE102L.",
+    "description": "Course information and resources for BCSE102L.",
     "modules": [
       {
         "id": "bcse102l-m1",
@@ -1289,7 +1289,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Computer Science & Engineering (SCOPE)",
-    "description": "Official curriculum syllabus and verified examination repository for BCSE204L.",
+    "description": "Course information and resources for BCSE204L.",
     "modules": [
       {
         "id": "bcse204l-m1",
@@ -1350,7 +1350,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Computer Science & Engineering (SCOPE)",
-    "description": "Official curriculum syllabus and verified examination repository for BCSE305L.",
+    "description": "Course information and resources for BCSE305L.",
     "modules": [
       {
         "id": "bcse305l-m1",
@@ -1411,7 +1411,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Computer Science & Engineering (SCOPE)",
-    "description": "Official curriculum syllabus and verified examination repository for BCSE306L.",
+    "description": "Course information and resources for BCSE306L.",
     "modules": [
       {
         "id": "bcse306l-m1",
@@ -1472,7 +1472,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Computer Science & Engineering (SCOPE)",
-    "description": "Official curriculum syllabus and verified examination repository for BCSE307L.",
+    "description": "Course information and resources for BCSE307L.",
     "modules": [
       {
         "id": "bcse307l-m1",
@@ -1533,7 +1533,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Computer Science & Engineering (SCOPE)",
-    "description": "Official curriculum syllabus and verified examination repository for BCSE355L.",
+    "description": "Course information and resources for BCSE355L.",
     "modules": [
       {
         "id": "bcse355l-m1",
@@ -1594,7 +1594,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Electronics Engineering (SENSE)",
-    "description": "Official curriculum syllabus and verified examination repository for BECE201L.",
+    "description": "Course information and resources for BECE201L.",
     "modules": [
       {
         "id": "bece201l-m1",
@@ -1655,7 +1655,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "Department of Mathematics (SAS)",
-    "description": "Official curriculum syllabus and verified examination repository for BMAT205L.",
+    "description": "Course information and resources for BMAT205L.",
     "modules": [
       {
         "id": "bmat205l-m1",
@@ -1716,7 +1716,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Social Sciences & Languages (SSL)",
-    "description": "Official curriculum syllabus and verified examination repository for BAENG101.",
+    "description": "Course information and resources for BAENG101.",
     "modules": [
       {
         "id": "baeng101-m1",
@@ -1777,7 +1777,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Computer Science & Engineering (SCOPE)",
-    "description": "Official curriculum syllabus and verified examination repository for BCSE316L.",
+    "description": "Course information and resources for BCSE316L.",
     "modules": [
       {
         "id": "bcse316l-m1",
@@ -1838,7 +1838,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Electronics Engineering (SENSE)",
-    "description": "Official curriculum syllabus and verified examination repository for BECE206L.",
+    "description": "Course information and resources for BECE206L.",
     "modules": [
       {
         "id": "bece206l-m1",
@@ -1899,7 +1899,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Computer Science & Engineering (SCOPE)",
-    "description": "Official curriculum syllabus and verified examination repository for BCSE206L.",
+    "description": "Course information and resources for BCSE206L.",
     "modules": [
       {
         "id": "bcse206l-m1",
@@ -1960,7 +1960,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Computer Science & Engineering (SCOPE)",
-    "description": "Official curriculum syllabus and verified examination repository for BCSE418L.",
+    "description": "Course information and resources for BCSE418L.",
     "modules": [
       {
         "id": "bcse418l-m1",
@@ -2021,7 +2021,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Electronics Engineering (SENSE)",
-    "description": "Official curriculum syllabus and verified examination repository for BECE202L.",
+    "description": "Course information and resources for BECE202L.",
     "modules": [
       {
         "id": "bece202l-m1",
@@ -2082,7 +2082,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Electronics Engineering (SENSE)",
-    "description": "Official curriculum syllabus and verified examination repository for BECE205L.",
+    "description": "Course information and resources for BECE205L.",
     "modules": [
       {
         "id": "bece205l-m1",
@@ -2143,7 +2143,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Electronics Engineering (SENSE)",
-    "description": "Official curriculum syllabus and verified examination repository for BECE303L.",
+    "description": "Course information and resources for BECE303L.",
     "modules": [
       {
         "id": "bece303l-m1",
@@ -2204,7 +2204,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Mechanical Engineering (SMEC)",
-    "description": "Official curriculum syllabus and verified examination repository for BMEE303L.",
+    "description": "Course information and resources for BMEE303L.",
     "modules": [
       {
         "id": "bmee303l-m1",
@@ -2265,7 +2265,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Mechanical Engineering (SMEC)",
-    "description": "Official curriculum syllabus and verified examination repository for BMEE330L.",
+    "description": "Course information and resources for BMEE330L.",
     "modules": [
       {
         "id": "bmee330l-m1",
@@ -2326,7 +2326,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Computer Science & Engineering (SCOPE)",
-    "description": "Official curriculum syllabus and verified examination repository for BACSE104.",
+    "description": "Course information and resources for BACSE104.",
     "modules": [
       {
         "id": "bacse104-m1",
@@ -2387,7 +2387,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Computer Science & Engineering (SCOPE)",
-    "description": "Official curriculum syllabus and verified examination repository for BCSE209L.",
+    "description": "Course information and resources for BCSE209L.",
     "modules": [
       {
         "id": "bcse209l-m1",
@@ -2448,7 +2448,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Computer Science & Engineering (SCOPE)",
-    "description": "Official curriculum syllabus and verified examination repository for BCSE334L.",
+    "description": "Course information and resources for BCSE334L.",
     "modules": [
       {
         "id": "bcse334l-m1",
@@ -2509,7 +2509,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Computer Science & Engineering (SCOPE)",
-    "description": "Official curriculum syllabus and verified examination repository for BCSE415L.",
+    "description": "Course information and resources for BCSE415L.",
     "modules": [
       {
         "id": "bcse415l-m1",
@@ -2570,7 +2570,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Electronics Engineering (SENSE)",
-    "description": "Official curriculum syllabus and verified examination repository for BECE203L.",
+    "description": "Course information and resources for BECE203L.",
     "modules": [
       {
         "id": "bece203l-m1",
@@ -2631,7 +2631,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Electronics Engineering (SENSE)",
-    "description": "Official curriculum syllabus and verified examination repository for BECE207L.",
+    "description": "Course information and resources for BECE207L.",
     "modules": [
       {
         "id": "bece207l-m1",
@@ -2692,7 +2692,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Electronics Engineering (SENSE)",
-    "description": "Official curriculum syllabus and verified examination repository for BECE304L.",
+    "description": "Course information and resources for BECE304L.",
     "modules": [
       {
         "id": "bece304l-m1",
@@ -2753,7 +2753,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Engineering (VIT)",
-    "description": "Official curriculum syllabus and verified examination repository for IAMAT101.",
+    "description": "Course information and resources for IAMAT101.",
     "modules": [
       {
         "id": "iamat101-m1",
@@ -2814,7 +2814,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Computer Science & Engineering (SCOPE)",
-    "description": "Official curriculum syllabus and verified examination repository for BCSE426L.",
+    "description": "Course information and resources for BCSE426L.",
     "modules": [
       {
         "id": "bcse426l-m1",
@@ -2875,7 +2875,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Electronics Engineering (SENSE)",
-    "description": "Official curriculum syllabus and verified examination repository for BECE320E.",
+    "description": "Course information and resources for BECE320E.",
     "modules": [
       {
         "id": "bece320e-m1",
@@ -2936,7 +2936,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Electrical Engineering (SELECT)",
-    "description": "Official curriculum syllabus and verified examination repository for BEEE306L.",
+    "description": "Course information and resources for BEEE306L.",
     "modules": [
       {
         "id": "beee306l-m1",
@@ -2997,7 +2997,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Electrical Engineering (SELECT)",
-    "description": "Official curriculum syllabus and verified examination repository for BEEE307L.",
+    "description": "Course information and resources for BEEE307L.",
     "modules": [
       {
         "id": "beee307l-m1",
@@ -3058,7 +3058,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Engineering (VIT)",
-    "description": "Official curriculum syllabus and verified examination repository for BHUM109L.",
+    "description": "Course information and resources for BHUM109L.",
     "modules": [
       {
         "id": "bhum109l-m1",
@@ -3119,7 +3119,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Mechanical Engineering (SMEC)",
-    "description": "Official curriculum syllabus and verified examination repository for BMEE202L.",
+    "description": "Course information and resources for BMEE202L.",
     "modules": [
       {
         "id": "bmee202l-m1",
@@ -3180,7 +3180,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Mechanical Engineering (SMEC)",
-    "description": "Official curriculum syllabus and verified examination repository for BMEE203L.",
+    "description": "Course information and resources for BMEE203L.",
     "modules": [
       {
         "id": "bmee203l-m1",
@@ -3241,7 +3241,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Mechanical Engineering (SMEC)",
-    "description": "Official curriculum syllabus and verified examination repository for BMEE302L.",
+    "description": "Course information and resources for BMEE302L.",
     "modules": [
       {
         "id": "bmee302l-m1",
@@ -3302,7 +3302,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Engineering (VIT)",
-    "description": "Official curriculum syllabus and verified examination repository for BMHA312L.",
+    "description": "Course information and resources for BMHA312L.",
     "modules": [
       {
         "id": "bmha312l-m1",
@@ -3363,7 +3363,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Engineering (VIT)",
-    "description": "Official curriculum syllabus and verified examination repository for IACHY102.",
+    "description": "Course information and resources for IACHY102.",
     "modules": [
       {
         "id": "iachy102-m1",
@@ -3424,7 +3424,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Engineering (VIT)",
-    "description": "Official curriculum syllabus and verified examination repository for IAEEE101.",
+    "description": "Course information and resources for IAEEE101.",
     "modules": [
       {
         "id": "iaeee101-m1",
@@ -3485,7 +3485,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Electrical Engineering (SELECT)",
-    "description": "Official curriculum syllabus and verified examination repository for BAEEE102.",
+    "description": "Course information and resources for BAEEE102.",
     "modules": [
       {
         "id": "baeee102-m1",
@@ -3546,7 +3546,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Electrical Engineering (SELECT)",
-    "description": "Official curriculum syllabus and verified examination repository for BAEEE204.",
+    "description": "Course information and resources for BAEEE204.",
     "modules": [
       {
         "id": "baeee204-m1",
@@ -3607,7 +3607,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "Department of Mathematics (SAS)",
-    "description": "Official curriculum syllabus and verified examination repository for BAMAT207.",
+    "description": "Course information and resources for BAMAT207.",
     "modules": [
       {
         "id": "bamat207-m1",
@@ -3668,7 +3668,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "Department of Physics (SAS)",
-    "description": "Official curriculum syllabus and verified examination repository for BAPHY105.",
+    "description": "Course information and resources for BAPHY105.",
     "modules": [
       {
         "id": "baphy105-m1",
@@ -3729,7 +3729,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Computer Science & Engineering (SCOPE)",
-    "description": "Official curriculum syllabus and verified examination repository for BCSE332L.",
+    "description": "Course information and resources for BCSE332L.",
     "modules": [
       {
         "id": "bcse332l-m1",
@@ -3790,7 +3790,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Engineering (VIT)",
-    "description": "Official curriculum syllabus and verified examination repository for BECM301L.",
+    "description": "Course information and resources for BECM301L.",
     "modules": [
       {
         "id": "becm301l-m1",
@@ -3851,7 +3851,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Electrical Engineering (SELECT)",
-    "description": "Official curriculum syllabus and verified examination repository for BEEE201L.",
+    "description": "Course information and resources for BEEE201L.",
     "modules": [
       {
         "id": "beee201l-m1",
@@ -3912,7 +3912,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Electrical Engineering (SELECT)",
-    "description": "Official curriculum syllabus and verified examination repository for BEEE204L.",
+    "description": "Course information and resources for BEEE204L.",
     "modules": [
       {
         "id": "beee204l-m1",
@@ -3973,7 +3973,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Electrical Engineering (SELECT)",
-    "description": "Official curriculum syllabus and verified examination repository for BEEE208L.",
+    "description": "Course information and resources for BEEE208L.",
     "modules": [
       {
         "id": "beee208l-m1",
@@ -4034,7 +4034,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Electrical Engineering (SELECT)",
-    "description": "Official curriculum syllabus and verified examination repository for BEEE303L.",
+    "description": "Course information and resources for BEEE303L.",
     "modules": [
       {
         "id": "beee303l-m1",
@@ -4095,7 +4095,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Social Sciences & Languages (SSL)",
-    "description": "Official curriculum syllabus and verified examination repository for BENG101P.",
+    "description": "Course information and resources for BENG101P.",
     "modules": [
       {
         "id": "beng101p-m1",
@@ -4156,7 +4156,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Engineering (VIT)",
-    "description": "Official curriculum syllabus and verified examination repository for BHUM104L.",
+    "description": "Course information and resources for BHUM104L.",
     "modules": [
       {
         "id": "bhum104l-m1",
@@ -4217,7 +4217,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Mechanical Engineering (SMEC)",
-    "description": "Official curriculum syllabus and verified examination repository for BMEE207L.",
+    "description": "Course information and resources for BMEE207L.",
     "modules": [
       {
         "id": "bmee207l-m1",
@@ -4278,7 +4278,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Engineering (VIT)",
-    "description": "Official curriculum syllabus and verified examination repository for FALL2025.",
+    "description": "Course information and resources for FALL2025.",
     "modules": [
       {
         "id": "fall2025-m1",
@@ -4339,7 +4339,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Engineering (VIT)",
-    "description": "Official curriculum syllabus and verified examination repository for ISWE203L.",
+    "description": "Course information and resources for ISWE203L.",
     "modules": [
       {
         "id": "iswe203l-m1",
@@ -4400,7 +4400,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Engineering (VIT)",
-    "description": "Official curriculum syllabus and verified examination repository for AUG2024.",
+    "description": "Course information and resources for AUG2024.",
     "modules": [
       {
         "id": "aug2024-m1",
@@ -4461,7 +4461,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Electronics Engineering (SENSE)",
-    "description": "Official curriculum syllabus and verified examination repository for BAECE103.",
+    "description": "Course information and resources for BAECE103.",
     "modules": [
       {
         "id": "baece103-m1",
@@ -4522,7 +4522,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "Department of Mathematics (SAS)",
-    "description": "Official curriculum syllabus and verified examination repository for BAMAT202.",
+    "description": "Course information and resources for BAMAT202.",
     "modules": [
       {
         "id": "bamat202-m1",
@@ -4583,7 +4583,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "Department of Physics (SAS)",
-    "description": "Official curriculum syllabus and verified examination repository for BAPHY106.",
+    "description": "Course information and resources for BAPHY106.",
     "modules": [
       {
         "id": "baphy106-m1",
@@ -4644,7 +4644,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "Department of Physics (SAS)",
-    "description": "Official curriculum syllabus and verified examination repository for BAPHY107.",
+    "description": "Course information and resources for BAPHY107.",
     "modules": [
       {
         "id": "baphy107-m1",
@@ -4705,7 +4705,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "Department of Chemistry (SAS)",
-    "description": "Official curriculum syllabus and verified examination repository for BCHY106.",
+    "description": "Course information and resources for BCHY106.",
     "modules": [
       {
         "id": "bchy106-m1",
@@ -4766,7 +4766,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Civil Engineering (SCE)",
-    "description": "Official curriculum syllabus and verified examination repository for BCLE203L.",
+    "description": "Course information and resources for BCLE203L.",
     "modules": [
       {
         "id": "bcle203l-m1",
@@ -4827,7 +4827,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Civil Engineering (SCE)",
-    "description": "Official curriculum syllabus and verified examination repository for BCLE204L.",
+    "description": "Course information and resources for BCLE204L.",
     "modules": [
       {
         "id": "bcle204l-m1",
@@ -4888,7 +4888,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Civil Engineering (SCE)",
-    "description": "Official curriculum syllabus and verified examination repository for BCLE205L.",
+    "description": "Course information and resources for BCLE205L.",
     "modules": [
       {
         "id": "bcle205l-m1",
@@ -4949,7 +4949,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Civil Engineering (SCE)",
-    "description": "Official curriculum syllabus and verified examination repository for BCLE207L.",
+    "description": "Course information and resources for BCLE207L.",
     "modules": [
       {
         "id": "bcle207l-m1",
@@ -5010,7 +5010,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Civil Engineering (SCE)",
-    "description": "Official curriculum syllabus and verified examination repository for BCLE215L.",
+    "description": "Course information and resources for BCLE215L.",
     "modules": [
       {
         "id": "bcle215l-m1",
@@ -5071,7 +5071,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Civil Engineering (SCE)",
-    "description": "Official curriculum syllabus and verified examination repository for BCLE302L.",
+    "description": "Course information and resources for BCLE302L.",
     "modules": [
       {
         "id": "bcle302l-m1",
@@ -5132,7 +5132,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Computer Science & Engineering (SCOPE)",
-    "description": "Official curriculum syllabus and verified examination repository for BCSE207L.",
+    "description": "Course information and resources for BCSE207L.",
     "modules": [
       {
         "id": "bcse207l-m1",
@@ -5193,7 +5193,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Computer Science & Engineering (SCOPE)",
-    "description": "Official curriculum syllabus and verified examination repository for BCSE401L.",
+    "description": "Course information and resources for BCSE401L.",
     "modules": [
       {
         "id": "bcse401l-m1",
@@ -5254,7 +5254,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Computer Science & Engineering (SCOPE)",
-    "description": "Official curriculum syllabus and verified examination repository for BCSE416L.",
+    "description": "Course information and resources for BCSE416L.",
     "modules": [
       {
         "id": "bcse416l-m1",
@@ -5315,7 +5315,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Computer Science & Engineering (SCOPE)",
-    "description": "Official curriculum syllabus and verified examination repository for BCSE420L.",
+    "description": "Course information and resources for BCSE420L.",
     "modules": [
       {
         "id": "bcse420l-m1",
@@ -5376,7 +5376,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Computer Science & Engineering (SCOPE)",
-    "description": "Official curriculum syllabus and verified examination repository for BCSE422L.",
+    "description": "Course information and resources for BCSE422L.",
     "modules": [
       {
         "id": "bcse422l-m1",
@@ -5437,7 +5437,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Computer Science & Engineering (SCOPE)",
-    "description": "Official curriculum syllabus and verified examination repository for BCSE424L.",
+    "description": "Course information and resources for BCSE424L.",
     "modules": [
       {
         "id": "bcse424l-m1",
@@ -5498,7 +5498,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Computer Science & Engineering (SCOPE)",
-    "description": "Official curriculum syllabus and verified examination repository for BCSE427L.",
+    "description": "Course information and resources for BCSE427L.",
     "modules": [
       {
         "id": "bcse427l-m1",
@@ -5559,7 +5559,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Electronics Engineering (SENSE)",
-    "description": "Official curriculum syllabus and verified examination repository for BECE107L.",
+    "description": "Course information and resources for BECE107L.",
     "modules": [
       {
         "id": "bece107l-m1",
@@ -5620,7 +5620,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Electronics Engineering (SENSE)",
-    "description": "Official curriculum syllabus and verified examination repository for BECE305L.",
+    "description": "Course information and resources for BECE305L.",
     "modules": [
       {
         "id": "bece305l-m1",
@@ -5681,7 +5681,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Electronics Engineering (SENSE)",
-    "description": "Official curriculum syllabus and verified examination repository for BECE306L.",
+    "description": "Course information and resources for BECE306L.",
     "modules": [
       {
         "id": "bece306l-m1",
@@ -5742,7 +5742,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Electronics Engineering (SENSE)",
-    "description": "Official curriculum syllabus and verified examination repository for BECE310L.",
+    "description": "Course information and resources for BECE310L.",
     "modules": [
       {
         "id": "bece310l-m1",
@@ -5803,7 +5803,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Electronics Engineering (SENSE)",
-    "description": "Official curriculum syllabus and verified examination repository for BECE311L.",
+    "description": "Course information and resources for BECE311L.",
     "modules": [
       {
         "id": "bece311l-m1",
@@ -5864,7 +5864,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Electronics Engineering (SENSE)",
-    "description": "Official curriculum syllabus and verified examination repository for BECE317L.",
+    "description": "Course information and resources for BECE317L.",
     "modules": [
       {
         "id": "bece317l-m1",
@@ -5925,7 +5925,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Electronics Engineering (SENSE)",
-    "description": "Official curriculum syllabus and verified examination repository for BECE318L.",
+    "description": "Course information and resources for BECE318L.",
     "modules": [
       {
         "id": "bece318l-m1",
@@ -5986,7 +5986,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Electronics Engineering (SENSE)",
-    "description": "Official curriculum syllabus and verified examination repository for BECE355L.",
+    "description": "Course information and resources for BECE355L.",
     "modules": [
       {
         "id": "bece355l-m1",
@@ -6047,7 +6047,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Electrical Engineering (SELECT)",
-    "description": "Official curriculum syllabus and verified examination repository for BEEE203L.",
+    "description": "Course information and resources for BEEE203L.",
     "modules": [
       {
         "id": "beee203l-m1",
@@ -6108,7 +6108,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Electrical Engineering (SELECT)",
-    "description": "Official curriculum syllabus and verified examination repository for BEEE215L.",
+    "description": "Course information and resources for BEEE215L.",
     "modules": [
       {
         "id": "beee215l-m1",
@@ -6169,7 +6169,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Electrical Engineering (SELECT)",
-    "description": "Official curriculum syllabus and verified examination repository for BEEE301L.",
+    "description": "Course information and resources for BEEE301L.",
     "modules": [
       {
         "id": "beee301l-m1",
@@ -6230,7 +6230,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Electrical Engineering (SELECT)",
-    "description": "Official curriculum syllabus and verified examination repository for BEEE308L.",
+    "description": "Course information and resources for BEEE308L.",
     "modules": [
       {
         "id": "beee308l-m1",
@@ -6291,7 +6291,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Electrical Engineering (SELECT)",
-    "description": "Official curriculum syllabus and verified examination repository for BEEE405L.",
+    "description": "Course information and resources for BEEE405L.",
     "modules": [
       {
         "id": "beee405l-m1",
@@ -6352,7 +6352,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Engineering (VIT)",
-    "description": "Official curriculum syllabus and verified examination repository for BHUM110E.",
+    "description": "Course information and resources for BHUM110E.",
     "modules": [
       {
         "id": "bhum110e-m1",
@@ -6413,7 +6413,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Engineering (VIT)",
-    "description": "Official curriculum syllabus and verified examination repository for BHUM215L.",
+    "description": "Course information and resources for BHUM215L.",
     "modules": [
       {
         "id": "bhum215l-m1",
@@ -6474,7 +6474,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "Department of Mathematics (SAS)",
-    "description": "Official curriculum syllabus and verified examination repository for BMAT101P.",
+    "description": "Course information and resources for BMAT101P.",
     "modules": [
       {
         "id": "bmat101p-m1",
@@ -6535,7 +6535,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Mechanical Engineering (SMEC)",
-    "description": "Official curriculum syllabus and verified examination repository for BMEE201L.",
+    "description": "Course information and resources for BMEE201L.",
     "modules": [
       {
         "id": "bmee201l-m1",
@@ -6596,7 +6596,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Mechanical Engineering (SMEC)",
-    "description": "Official curriculum syllabus and verified examination repository for BMEE204L.",
+    "description": "Course information and resources for BMEE204L.",
     "modules": [
       {
         "id": "bmee204l-m1",
@@ -6657,7 +6657,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Mechanical Engineering (SMEC)",
-    "description": "Official curriculum syllabus and verified examination repository for BMEE209L.",
+    "description": "Course information and resources for BMEE209L.",
     "modules": [
       {
         "id": "bmee209l-m1",
@@ -6718,7 +6718,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Mechanical Engineering (SMEC)",
-    "description": "Official curriculum syllabus and verified examination repository for BMEE213E.",
+    "description": "Course information and resources for BMEE213E.",
     "modules": [
       {
         "id": "bmee213e-m1",
@@ -6779,7 +6779,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Mechanical Engineering (SMEC)",
-    "description": "Official curriculum syllabus and verified examination repository for BMEE215L.",
+    "description": "Course information and resources for BMEE215L.",
     "modules": [
       {
         "id": "bmee215l-m1",
@@ -6840,7 +6840,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Mechanical Engineering (SMEC)",
-    "description": "Official curriculum syllabus and verified examination repository for BMEE301L.",
+    "description": "Course information and resources for BMEE301L.",
     "modules": [
       {
         "id": "bmee301l-m1",
@@ -6901,7 +6901,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Mechanical Engineering (SMEC)",
-    "description": "Official curriculum syllabus and verified examination repository for BMEE304L.",
+    "description": "Course information and resources for BMEE304L.",
     "modules": [
       {
         "id": "bmee304l-m1",
@@ -6962,7 +6962,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Engineering (VIT)",
-    "description": "Official curriculum syllabus and verified examination repository for BMGT107L.",
+    "description": "Course information and resources for BMGT107L.",
     "modules": [
       {
         "id": "bmgt107l-m1",
@@ -7023,7 +7023,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Engineering (VIT)",
-    "description": "Official curriculum syllabus and verified examination repository for BMHA202L.",
+    "description": "Course information and resources for BMHA202L.",
     "modules": [
       {
         "id": "bmha202l-m1",
@@ -7084,7 +7084,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Engineering (VIT)",
-    "description": "Official curriculum syllabus and verified examination repository for BMHA204L.",
+    "description": "Course information and resources for BMHA204L.",
     "modules": [
       {
         "id": "bmha204l-m1",
@@ -7145,7 +7145,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Engineering (VIT)",
-    "description": "Official curriculum syllabus and verified examination repository for DEC2025.",
+    "description": "Course information and resources for DEC2025.",
     "modules": [
       {
         "id": "dec2025-m1",
@@ -7206,7 +7206,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Engineering (VIT)",
-    "description": "Official curriculum syllabus and verified examination repository for IACSI202.",
+    "description": "Course information and resources for IACSI202.",
     "modules": [
       {
         "id": "iacsi202-m1",
@@ -7267,7 +7267,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Engineering (VIT)",
-    "description": "Official curriculum syllabus and verified examination repository for IAENG101.",
+    "description": "Course information and resources for IAENG101.",
     "modules": [
       {
         "id": "iaeng101-m1",
@@ -7328,7 +7328,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "Department of Chemistry (SAS)",
-    "description": "Official curriculum syllabus and verified examination repository for BACHY105.",
+    "description": "Course information and resources for BACHY105.",
     "modules": [
       {
         "id": "bachy105-m1",
@@ -7389,7 +7389,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Computer Science & Engineering (SCOPE)",
-    "description": "Official curriculum syllabus and verified examination repository for BACSE105.",
+    "description": "Course information and resources for BACSE105.",
     "modules": [
       {
         "id": "bacse105-m1",
@@ -7450,7 +7450,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Electrical Engineering (SELECT)",
-    "description": "Official curriculum syllabus and verified examination repository for BAEEE201.",
+    "description": "Course information and resources for BAEEE201.",
     "modules": [
       {
         "id": "baeee201-m1",
@@ -7511,7 +7511,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "Department of Mathematics (SAS)",
-    "description": "Official curriculum syllabus and verified examination repository for BAMAT201.",
+    "description": "Course information and resources for BAMAT201.",
     "modules": [
       {
         "id": "bamat201-m1",
@@ -7572,7 +7572,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Civil Engineering (SCE)",
-    "description": "Official curriculum syllabus and verified examination repository for BCLE208L.",
+    "description": "Course information and resources for BCLE208L.",
     "modules": [
       {
         "id": "bcle208l-m1",
@@ -7633,7 +7633,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Computer Science & Engineering (SCOPE)",
-    "description": "Official curriculum syllabus and verified examination repository for BCSE324L.",
+    "description": "Course information and resources for BCSE324L.",
     "modules": [
       {
         "id": "bcse324l-m1",
@@ -7694,7 +7694,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Computer Science & Engineering (SCOPE)",
-    "description": "Official curriculum syllabus and verified examination repository for BCSE421L.",
+    "description": "Course information and resources for BCSE421L.",
     "modules": [
       {
         "id": "bcse421l-m1",
@@ -7755,7 +7755,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Computer Science & Engineering (SCOPE)",
-    "description": "Official curriculum syllabus and verified examination repository for BCSE423E.",
+    "description": "Course information and resources for BCSE423E.",
     "modules": [
       {
         "id": "bcse423e-m1",
@@ -7816,7 +7816,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Computer Science & Engineering (SCOPE)",
-    "description": "Official curriculum syllabus and verified examination repository for BCSE423L.",
+    "description": "Course information and resources for BCSE423L.",
     "modules": [
       {
         "id": "bcse423l-m1",
@@ -7877,7 +7877,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Computer Science & Engineering (SCOPE)",
-    "description": "Official curriculum syllabus and verified examination repository for BCSE429L.",
+    "description": "Course information and resources for BCSE429L.",
     "modules": [
       {
         "id": "bcse429l-m1",
@@ -7938,7 +7938,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Computer Science & Engineering (SCOPE)",
-    "description": "Official curriculum syllabus and verified examination repository for BCSE2021.",
+    "description": "Course information and resources for BCSE2021.",
     "modules": [
       {
         "id": "bcse2021-m1",
@@ -7999,7 +7999,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Computer Science & Engineering (SCOPE)",
-    "description": "Official curriculum syllabus and verified examination repository for BCSE3041.",
+    "description": "Course information and resources for BCSE3041.",
     "modules": [
       {
         "id": "bcse3041-m1",
@@ -8060,7 +8060,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Engineering (VIT)",
-    "description": "Official curriculum syllabus and verified examination repository for BEC401L.",
+    "description": "Course information and resources for BEC401L.",
     "modules": [
       {
         "id": "bec401l-m1",
@@ -8121,7 +8121,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Electronics Engineering (SENSE)",
-    "description": "Official curriculum syllabus and verified examination repository for BECE209E.",
+    "description": "Course information and resources for BECE209E.",
     "modules": [
       {
         "id": "bece209e-m1",
@@ -8182,7 +8182,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Electronics Engineering (SENSE)",
-    "description": "Official curriculum syllabus and verified examination repository for BECE301L.",
+    "description": "Course information and resources for BECE301L.",
     "modules": [
       {
         "id": "bece301l-m1",
@@ -8243,7 +8243,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Electronics Engineering (SENSE)",
-    "description": "Official curriculum syllabus and verified examination repository for BECE302L.",
+    "description": "Course information and resources for BECE302L.",
     "modules": [
       {
         "id": "bece302l-m1",
@@ -8304,7 +8304,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Electronics Engineering (SENSE)",
-    "description": "Official curriculum syllabus and verified examination repository for BECE403E.",
+    "description": "Course information and resources for BECE403E.",
     "modules": [
       {
         "id": "bece403e-m1",
@@ -8365,7 +8365,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Engineering (VIT)",
-    "description": "Official curriculum syllabus and verified examination repository for BECS201L.",
+    "description": "Course information and resources for BECS201L.",
     "modules": [
       {
         "id": "becs201l-m1",
@@ -8426,7 +8426,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Electrical Engineering (SELECT)",
-    "description": "Official curriculum syllabus and verified examination repository for BEEE103L.",
+    "description": "Course information and resources for BEEE103L.",
     "modules": [
       {
         "id": "beee103l-m1",
@@ -8487,7 +8487,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Electrical Engineering (SELECT)",
-    "description": "Official curriculum syllabus and verified examination repository for BEEE202L.",
+    "description": "Course information and resources for BEEE202L.",
     "modules": [
       {
         "id": "beee202l-m1",
@@ -8548,7 +8548,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Electrical Engineering (SELECT)",
-    "description": "Official curriculum syllabus and verified examination repository for BEEE205L.",
+    "description": "Course information and resources for BEEE205L.",
     "modules": [
       {
         "id": "beee205l-m1",
@@ -8609,7 +8609,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Electrical Engineering (SELECT)",
-    "description": "Official curriculum syllabus and verified examination repository for BEEE206L.",
+    "description": "Course information and resources for BEEE206L.",
     "modules": [
       {
         "id": "beee206l-m1",
@@ -8670,7 +8670,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Electrical Engineering (SELECT)",
-    "description": "Official curriculum syllabus and verified examination repository for BEEE214L.",
+    "description": "Course information and resources for BEEE214L.",
     "modules": [
       {
         "id": "beee214l-m1",
@@ -8731,7 +8731,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Electrical Engineering (SELECT)",
-    "description": "Official curriculum syllabus and verified examination repository for BEEE305L.",
+    "description": "Course information and resources for BEEE305L.",
     "modules": [
       {
         "id": "beee305l-m1",
@@ -8792,7 +8792,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Electrical Engineering (SELECT)",
-    "description": "Official curriculum syllabus and verified examination repository for BEEE410L.",
+    "description": "Course information and resources for BEEE410L.",
     "modules": [
       {
         "id": "beee410l-m1",
@@ -8853,7 +8853,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Engineering (VIT)",
-    "description": "Official curriculum syllabus and verified examination repository for BESP101L.",
+    "description": "Course information and resources for BESP101L.",
     "modules": [
       {
         "id": "besp101l-m1",
@@ -8914,7 +8914,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Engineering (VIT)",
-    "description": "Official curriculum syllabus and verified examination repository for BEVD101L.",
+    "description": "Course information and resources for BEVD101L.",
     "modules": [
       {
         "id": "bevd101l-m1",
@@ -8975,7 +8975,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Mechanical Engineering (SMEC)",
-    "description": "Official curriculum syllabus and verified examination repository for BMEE306L.",
+    "description": "Course information and resources for BMEE306L.",
     "modules": [
       {
         "id": "bmee306l-m1",
@@ -9036,7 +9036,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Mechanical Engineering (SMEC)",
-    "description": "Official curriculum syllabus and verified examination repository for BMEE326L.",
+    "description": "Course information and resources for BMEE326L.",
     "modules": [
       {
         "id": "bmee326l-m1",
@@ -9097,7 +9097,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Engineering (VIT)",
-    "description": "Official curriculum syllabus and verified examination repository for BMGT106L.",
+    "description": "Course information and resources for BMGT106L.",
     "modules": [
       {
         "id": "bmgt106l-m1",
@@ -9158,7 +9158,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Engineering (VIT)",
-    "description": "Official curriculum syllabus and verified examination repository for IACSE201.",
+    "description": "Course information and resources for IACSE201.",
     "modules": [
       {
         "id": "iacse201-m1",
@@ -9219,7 +9219,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Engineering (VIT)",
-    "description": "Official curriculum syllabus and verified examination repository for IAPHY101.",
+    "description": "Course information and resources for IAPHY101.",
     "modules": [
       {
         "id": "iaphy101-m1",
@@ -9280,7 +9280,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Engineering (VIT)",
-    "description": "Official curriculum syllabus and verified examination repository for ISWE202L.",
+    "description": "Course information and resources for ISWE202L.",
     "modules": [
       {
         "id": "iswe202l-m1",
@@ -9341,7 +9341,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Engineering (VIT)",
-    "description": "Official curriculum syllabus and verified examination repository for MAY2024.",
+    "description": "Course information and resources for MAY2024.",
     "modules": [
       {
         "id": "may2024-m1",
@@ -9402,7 +9402,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Engineering (VIT)",
-    "description": "Official curriculum syllabus and verified examination repository for ARE1000.",
+    "description": "Course information and resources for ARE1000.",
     "modules": [
       {
         "id": "are1000-m1",
@@ -9463,7 +9463,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "Department of Chemistry (SAS)",
-    "description": "Official curriculum syllabus and verified examination repository for BACHY107.",
+    "description": "Course information and resources for BACHY107.",
     "modules": [
       {
         "id": "bachy107-m1",
@@ -9524,7 +9524,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Electronics Engineering (SENSE)",
-    "description": "Official curriculum syllabus and verified examination repository for BAECE104.",
+    "description": "Course information and resources for BAECE104.",
     "modules": [
       {
         "id": "baece104-m1",
@@ -9585,7 +9585,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Engineering (VIT)",
-    "description": "Official curriculum syllabus and verified examination repository for BAEVD204.",
+    "description": "Course information and resources for BAEVD204.",
     "modules": [
       {
         "id": "baevd204-m1",
@@ -9646,7 +9646,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Engineering (VIT)",
-    "description": "Official curriculum syllabus and verified examination repository for BAID109L.",
+    "description": "Course information and resources for BAID109L.",
     "modules": [
       {
         "id": "baid109l-m1",
@@ -9707,7 +9707,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "Department of Mathematics (SAS)",
-    "description": "Official curriculum syllabus and verified examination repository for BAMAT205.",
+    "description": "Course information and resources for BAMAT205.",
     "modules": [
       {
         "id": "bamat205-m1",
@@ -9768,7 +9768,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Engineering (VIT)",
-    "description": "Official curriculum syllabus and verified examination repository for BATI661.",
+    "description": "Course information and resources for BATI661.",
     "modules": [
       {
         "id": "bati661-m1",
@@ -9829,7 +9829,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Engineering (VIT)",
-    "description": "Official curriculum syllabus and verified examination repository for BBCSE202L.",
+    "description": "Course information and resources for BBCSE202L.",
     "modules": [
       {
         "id": "bbcse202l-m1",
@@ -9890,7 +9890,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "Department of Chemistry (SAS)",
-    "description": "Official curriculum syllabus and verified examination repository for BCHY101.",
+    "description": "Course information and resources for BCHY101.",
     "modules": [
       {
         "id": "bchy101-m1",
@@ -9951,7 +9951,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Civil Engineering (SCE)",
-    "description": "Official curriculum syllabus and verified examination repository for BCLE216L.",
+    "description": "Course information and resources for BCLE216L.",
     "modules": [
       {
         "id": "bcle216l-m1",
@@ -10012,7 +10012,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Computer Science & Engineering (SCOPE)",
-    "description": "Official curriculum syllabus and verified examination repository for BCSE208L.",
+    "description": "Course information and resources for BCSE208L.",
     "modules": [
       {
         "id": "bcse208l-m1",
@@ -10073,7 +10073,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Computer Science & Engineering (SCOPE)",
-    "description": "Official curriculum syllabus and verified examination repository for BCSE313L.",
+    "description": "Course information and resources for BCSE313L.",
     "modules": [
       {
         "id": "bcse313l-m1",
@@ -10134,7 +10134,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Computer Science & Engineering (SCOPE)",
-    "description": "Official curriculum syllabus and verified examination repository for BCSE315L.",
+    "description": "Course information and resources for BCSE315L.",
     "modules": [
       {
         "id": "bcse315l-m1",
@@ -10195,7 +10195,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Computer Science & Engineering (SCOPE)",
-    "description": "Official curriculum syllabus and verified examination repository for BCSE335L.",
+    "description": "Course information and resources for BCSE335L.",
     "modules": [
       {
         "id": "bcse335l-m1",
@@ -10256,7 +10256,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Computer Science & Engineering (SCOPE)",
-    "description": "Official curriculum syllabus and verified examination repository for BCSE338L.",
+    "description": "Course information and resources for BCSE338L.",
     "modules": [
       {
         "id": "bcse338l-m1",
@@ -10317,7 +10317,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Computer Science & Engineering (SCOPE)",
-    "description": "Official curriculum syllabus and verified examination repository for BCSE406L.",
+    "description": "Course information and resources for BCSE406L.",
     "modules": [
       {
         "id": "bcse406l-m1",
@@ -10378,7 +10378,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Computer Science & Engineering (SCOPE)",
-    "description": "Official curriculum syllabus and verified examination repository for BCSE408L.",
+    "description": "Course information and resources for BCSE408L.",
     "modules": [
       {
         "id": "bcse408l-m1",
@@ -10439,7 +10439,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Computer Science & Engineering (SCOPE)",
-    "description": "Official curriculum syllabus and verified examination repository for BCSE417L.",
+    "description": "Course information and resources for BCSE417L.",
     "modules": [
       {
         "id": "bcse417l-m1",
@@ -10500,7 +10500,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Computer Science & Engineering (SCOPE)",
-    "description": "Official curriculum syllabus and verified examination repository for BCSE428L.",
+    "description": "Course information and resources for BCSE428L.",
     "modules": [
       {
         "id": "bcse428l-m1",
@@ -10561,7 +10561,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Engineering (VIT)",
-    "description": "Official curriculum syllabus and verified examination repository for BEC302L.",
+    "description": "Course information and resources for BEC302L.",
     "modules": [
       {
         "id": "bec302l-m1",
@@ -10622,7 +10622,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Electronics Engineering (SENSE)",
-    "description": "Official curriculum syllabus and verified examination repository for BECE209L.",
+    "description": "Course information and resources for BECE209L.",
     "modules": [
       {
         "id": "bece209l-m1",
@@ -10683,7 +10683,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Electronics Engineering (SENSE)",
-    "description": "Official curriculum syllabus and verified examination repository for BECE312L.",
+    "description": "Course information and resources for BECE312L.",
     "modules": [
       {
         "id": "bece312l-m1",
@@ -10744,7 +10744,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Electronics Engineering (SENSE)",
-    "description": "Official curriculum syllabus and verified examination repository for BECE320L.",
+    "description": "Course information and resources for BECE320L.",
     "modules": [
       {
         "id": "bece320l-m1",
@@ -10805,7 +10805,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Electronics Engineering (SENSE)",
-    "description": "Official curriculum syllabus and verified examination repository for BECE401L.",
+    "description": "Course information and resources for BECE401L.",
     "modules": [
       {
         "id": "bece401l-m1",
@@ -10866,7 +10866,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Electronics Engineering (SENSE)",
-    "description": "Official curriculum syllabus and verified examination repository for BECE406E.",
+    "description": "Course information and resources for BECE406E.",
     "modules": [
       {
         "id": "bece406e-m1",
@@ -10927,7 +10927,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Engineering (VIT)",
-    "description": "Official curriculum syllabus and verified examination repository for BEE307L.",
+    "description": "Course information and resources for BEE307L.",
     "modules": [
       {
         "id": "bee307l-m1",
@@ -10988,7 +10988,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Electrical Engineering (SELECT)",
-    "description": "Official curriculum syllabus and verified examination repository for BEEEE102L.",
+    "description": "Course information and resources for BEEEE102L.",
     "modules": [
       {
         "id": "beeee102l-m1",
@@ -11049,7 +11049,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Social Sciences & Languages (SSL)",
-    "description": "Official curriculum syllabus and verified examination repository for BENG102P.",
+    "description": "Course information and resources for BENG102P.",
     "modules": [
       {
         "id": "beng102p-m1",
@@ -11110,7 +11110,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Social Sciences & Languages (SSL)",
-    "description": "Official curriculum syllabus and verified examination repository for BENG302P.",
+    "description": "Course information and resources for BENG302P.",
     "modules": [
       {
         "id": "beng302p-m1",
@@ -11171,7 +11171,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Engineering (VIT)",
-    "description": "Official curriculum syllabus and verified examination repository for BEVD201L.",
+    "description": "Course information and resources for BEVD201L.",
     "modules": [
       {
         "id": "bevd201l-m1",
@@ -11232,7 +11232,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Engineering (VIT)",
-    "description": "Official curriculum syllabus and verified examination repository for BFRE101L.",
+    "description": "Course information and resources for BFRE101L.",
     "modules": [
       {
         "id": "bfre101l-m1",
@@ -11293,7 +11293,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Engineering (VIT)",
-    "description": "Official curriculum syllabus and verified examination repository for BFST101E.",
+    "description": "Course information and resources for BFST101E.",
     "modules": [
       {
         "id": "bfst101e-m1",
@@ -11354,7 +11354,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Engineering (VIT)",
-    "description": "Official curriculum syllabus and verified examination repository for BFST104L.",
+    "description": "Course information and resources for BFST104L.",
     "modules": [
       {
         "id": "bfst104l-m1",
@@ -11415,7 +11415,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Engineering (VIT)",
-    "description": "Official curriculum syllabus and verified examination repository for BGER101L.",
+    "description": "Course information and resources for BGER101L.",
     "modules": [
       {
         "id": "bger101l-m1",
@@ -11476,7 +11476,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Engineering (VIT)",
-    "description": "Official curriculum syllabus and verified examination repository for BHUM204L.",
+    "description": "Course information and resources for BHUM204L.",
     "modules": [
       {
         "id": "bhum204l-m1",
@@ -11537,7 +11537,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "Department of Mathematics (SAS)",
-    "description": "Official curriculum syllabus and verified examination repository for BMAT415L.",
+    "description": "Course information and resources for BMAT415L.",
     "modules": [
       {
         "id": "bmat415l-m1",
@@ -11598,7 +11598,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Mechanical Engineering (SMEC)",
-    "description": "Official curriculum syllabus and verified examination repository for BMEE204P.",
+    "description": "Course information and resources for BMEE204P.",
     "modules": [
       {
         "id": "bmee204p-m1",
@@ -11659,7 +11659,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Mechanical Engineering (SMEC)",
-    "description": "Official curriculum syllabus and verified examination repository for BMEE402L.",
+    "description": "Course information and resources for BMEE402L.",
     "modules": [
       {
         "id": "bmee402l-m1",
@@ -11720,7 +11720,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Mechanical Engineering (SMEC)",
-    "description": "Official curriculum syllabus and verified examination repository for BMEE404L.",
+    "description": "Course information and resources for BMEE404L.",
     "modules": [
       {
         "id": "bmee404l-m1",
@@ -11781,7 +11781,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Mechanical Engineering (SMEC)",
-    "description": "Official curriculum syllabus and verified examination repository for BMEE411L.",
+    "description": "Course information and resources for BMEE411L.",
     "modules": [
       {
         "id": "bmee411l-m1",
@@ -11842,7 +11842,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Mechanical Engineering (SMEC)",
-    "description": "Official curriculum syllabus and verified examination repository for BMEE418L.",
+    "description": "Course information and resources for BMEE418L.",
     "modules": [
       {
         "id": "bmee418l-m1",
@@ -11903,7 +11903,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Engineering (VIT)",
-    "description": "Official curriculum syllabus and verified examination repository for BMGT102L.",
+    "description": "Course information and resources for BMGT102L.",
     "modules": [
       {
         "id": "bmgt102l-m1",
@@ -11964,7 +11964,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Engineering (VIT)",
-    "description": "Official curriculum syllabus and verified examination repository for BMHA201L.",
+    "description": "Course information and resources for BMHA201L.",
     "modules": [
       {
         "id": "bmha201l-m1",
@@ -12025,7 +12025,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Engineering (VIT)",
-    "description": "Official curriculum syllabus and verified examination repository for BMHA203L.",
+    "description": "Course information and resources for BMHA203L.",
     "modules": [
       {
         "id": "bmha203l-m1",
@@ -12086,7 +12086,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Engineering (VIT)",
-    "description": "Official curriculum syllabus and verified examination repository for BMHA401L.",
+    "description": "Course information and resources for BMHA401L.",
     "modules": [
       {
         "id": "bmha401l-m1",
@@ -12147,7 +12147,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Engineering (VIT)",
-    "description": "Official curriculum syllabus and verified examination repository for BSCE426L.",
+    "description": "Course information and resources for BSCE426L.",
     "modules": [
       {
         "id": "bsce426l-m1",
@@ -12208,7 +12208,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Engineering (VIT)",
-    "description": "Official curriculum syllabus and verified examination repository for CSE1006.",
+    "description": "Course information and resources for CSE1006.",
     "modules": [
       {
         "id": "cse1006-m1",
@@ -12269,7 +12269,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Engineering (VIT)",
-    "description": "Official curriculum syllabus and verified examination repository for CSE1016.",
+    "description": "Course information and resources for CSE1016.",
     "modules": [
       {
         "id": "cse1016-m1",
@@ -12330,7 +12330,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Engineering (VIT)",
-    "description": "Official curriculum syllabus and verified examination repository for CSE3011.",
+    "description": "Course information and resources for CSE3011.",
     "modules": [
       {
         "id": "cse3011-m1",
@@ -12391,7 +12391,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Engineering (VIT)",
-    "description": "Official curriculum syllabus and verified examination repository for CSE3020.",
+    "description": "Course information and resources for CSE3020.",
     "modules": [
       {
         "id": "cse3020-m1",
@@ -12452,7 +12452,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Engineering (VIT)",
-    "description": "Official curriculum syllabus and verified examination repository for CSE4037.",
+    "description": "Course information and resources for CSE4037.",
     "modules": [
       {
         "id": "cse4037-m1",
@@ -12513,7 +12513,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Engineering (VIT)",
-    "description": "Official curriculum syllabus and verified examination repository for ECE403E.",
+    "description": "Course information and resources for ECE403E.",
     "modules": [
       {
         "id": "ece403e-m1",
@@ -12574,7 +12574,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Engineering (VIT)",
-    "description": "Official curriculum syllabus and verified examination repository for ECE1003.",
+    "description": "Course information and resources for ECE1003.",
     "modules": [
       {
         "id": "ece1003-m1",
@@ -12635,7 +12635,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Engineering (VIT)",
-    "description": "Official curriculum syllabus and verified examination repository for ECE2036.",
+    "description": "Course information and resources for ECE2036.",
     "modules": [
       {
         "id": "ece2036-m1",
@@ -12696,7 +12696,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Engineering (VIT)",
-    "description": "Official curriculum syllabus and verified examination repository for EEE202L.",
+    "description": "Course information and resources for EEE202L.",
     "modules": [
       {
         "id": "eee202l-m1",
@@ -12757,7 +12757,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Engineering (VIT)",
-    "description": "Official curriculum syllabus and verified examination repository for ESTEE2026.",
+    "description": "Course information and resources for ESTEE2026.",
     "modules": [
       {
         "id": "estee2026-m1",
@@ -12818,7 +12818,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Engineering (VIT)",
-    "description": "Official curriculum syllabus and verified examination repository for FOR680.",
+    "description": "Course information and resources for FOR680.",
     "modules": [
       {
         "id": "for680-m1",
@@ -12879,7 +12879,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Engineering (VIT)",
-    "description": "Official curriculum syllabus and verified examination repository for IAMAT201.",
+    "description": "Course information and resources for IAMAT201.",
     "modules": [
       {
         "id": "iamat201-m1",
@@ -12940,7 +12940,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Engineering (VIT)",
-    "description": "Official curriculum syllabus and verified examination repository for IASI101.",
+    "description": "Course information and resources for IASI101.",
     "modules": [
       {
         "id": "iasi101-m1",
@@ -13001,7 +13001,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Engineering (VIT)",
-    "description": "Official curriculum syllabus and verified examination repository for IASWE101.",
+    "description": "Course information and resources for IASWE101.",
     "modules": [
       {
         "id": "iaswe101-m1",
@@ -13062,7 +13062,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Engineering (VIT)",
-    "description": "Official curriculum syllabus and verified examination repository for IASWE102.",
+    "description": "Course information and resources for IASWE102.",
     "modules": [
       {
         "id": "iaswe102-m1",
@@ -13123,7 +13123,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Engineering (VIT)",
-    "description": "Official curriculum syllabus and verified examination repository for IASWE202.",
+    "description": "Course information and resources for IASWE202.",
     "modules": [
       {
         "id": "iaswe202-m1",
@@ -13184,7 +13184,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Engineering (VIT)",
-    "description": "Official curriculum syllabus and verified examination repository for ICSE102L.",
+    "description": "Course information and resources for ICSE102L.",
     "modules": [
       {
         "id": "icse102l-m1",
@@ -13245,7 +13245,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Engineering (VIT)",
-    "description": "Official curriculum syllabus and verified examination repository for ISWE101L.",
+    "description": "Course information and resources for ISWE101L.",
     "modules": [
       {
         "id": "iswe101l-m1",
@@ -13306,7 +13306,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Engineering (VIT)",
-    "description": "Official curriculum syllabus and verified examination repository for MARCH2026.",
+    "description": "Course information and resources for MARCH2026.",
     "modules": [
       {
         "id": "march2026-m1",
@@ -13367,7 +13367,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Engineering (VIT)",
-    "description": "Official curriculum syllabus and verified examination repository for MAY2026.",
+    "description": "Course information and resources for MAY2026.",
     "modules": [
       {
         "id": "may2026-m1",
@@ -13428,7 +13428,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     "semester": 0,
     "credits": 4,
     "department": "School of Engineering (VIT)",
-    "description": "Official curriculum syllabus and verified examination repository for SWE2006.",
+    "description": "Course information and resources for SWE2006.",
     "modules": [
       {
         "id": "swe2006-m1",

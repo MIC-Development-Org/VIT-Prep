@@ -197,7 +197,7 @@ export function ResourcePreviewModal({
     ? 'error'
     : currentPreview?.state ?? 'loading';
   const errorMessage = !isPreviewable
-    ? 'This item does not have an authorized PDF resource.'
+    ? 'This item does not have a PDF available for preview.'
     : currentPreview?.message;
 
   // Resolve embeddable PDF preview URL
@@ -242,7 +242,7 @@ export function ResourcePreviewModal({
                 </span>
                 {resource.isVerified && (
                   <span className="inline-flex items-center gap-1 font-mono text-[10px] font-extrabold text-[#22C55E] bg-[#22C55E]/15 px-2 py-0.5 rounded-full border border-[#22C55E]/40">
-                    <CheckBadgeIcon className="w-3 h-3" /> Verified
+                    <CheckBadgeIcon className="w-3 h-3" /> Reviewed
                   </span>
                 )}
               </div>
@@ -335,7 +335,7 @@ export function ResourcePreviewModal({
             )}
           </div>
           <div className="font-mono text-[11px]">
-            Served through the authorized VITPrep resource URL
+            File delivered through VIT-Prep.
           </div>
         </div>
       </div>
