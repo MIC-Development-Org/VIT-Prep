@@ -3,6 +3,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Resource } from '@/types';
 import { isResourceId, resourceDownloadPath } from '@/lib/resource-url';
+import { PdfJsViewer } from './PdfJsViewer';
 
 // ==========================================
 // Embedded Icon Components for PDF Toolbar
@@ -39,54 +40,6 @@ function CloseIcon({ className = 'w-5 h-5' }: { className?: string }) {
   );
 }
 
-function ZoomInIcon({ className = 'w-4 h-4' }: { className?: string }) {
-  return (
-    <svg className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor">
-      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0zM10 7v6m3-3H7" />
-    </svg>
-  );
-}
-
-function ZoomOutIcon({ className = 'w-4 h-4' }: { className?: string }) {
-  return (
-    <svg className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor">
-      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0zM7 10h6" />
-    </svg>
-  );
-}
-
-function FullscreenIcon({ className = 'w-4 h-4' }: { className?: string }) {
-  return (
-    <svg className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor">
-      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 8V4m0 0h4M4 4l5 5m11-5h-4m4 0v4m0-4l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4" />
-    </svg>
-  );
-}
-
-function ExitFullscreenIcon({ className = 'w-4 h-4' }: { className?: string }) {
-  return (
-    <svg className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor">
-      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 4v4H5m4 0L4 3m11 1v4h4m-4 0l5-5M9 20v-4H5m4 0l-5 5m11-1v-4h4m-4 0l5 5" />
-    </svg>
-  );
-}
-
-function ExternalLinkIcon({ className = 'w-4 h-4' }: { className?: string }) {
-  return (
-    <svg className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor">
-      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
-    </svg>
-  );
-}
-
-function RotateCwIcon({ className = 'w-4 h-4' }: { className?: string }) {
-  return (
-    <svg className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor">
-      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
-    </svg>
-  );
-}
-
 // ==========================================
 // Main Component
 // ==========================================
@@ -102,11 +55,6 @@ export function ResourcePreviewModal({
   onDownload,
 }: ResourcePreviewModalProps) {
   const modalContainerRef = useRef<HTMLDivElement>(null);
-  const [previewResult, setPreviewResult] = useState<{
-    url: string;
-    state: 'ready' | 'error';
-    message?: string;
-  } | null>(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const previewUrl =
     resource && isResourceId(resource.id)
@@ -118,50 +66,6 @@ export function ResourcePreviewModal({
             : 'mongodb-b2',
         )
       : null;
-
-  useEffect(() => {
-    if (!resource || !previewUrl || resource.fileFormat !== 'pdf') return;
-    let active = true;
-
-    fetch(previewUrl, {
-      method: 'HEAD',
-      cache: 'no-store',
-      credentials: 'same-origin',
-    })
-      .then((response) => {
-        if (!response.ok) {
-          throw new Error(
-            response.status === 404
-              ? 'This resource is unavailable or you do not have permission to view it.'
-              : 'The PDF could not be loaded right now.',
-          );
-        }
-        const contentType = response.headers
-          .get('content-type')
-          ?.split(';', 1)[0]
-          .trim()
-          .toLowerCase();
-        if (contentType !== 'application/pdf') {
-          throw new Error('The requested resource is not a PDF.');
-        }
-        if (active) setPreviewResult({ url: previewUrl, state: 'ready' });
-      })
-      .catch((error: unknown) => {
-        if (!active) return;
-        setPreviewResult({
-          url: previewUrl,
-          state: 'error',
-          message:
-            error instanceof Error
-              ? error.message
-              : 'The PDF could not be loaded right now.',
-        });
-      });
-
-    return () => {
-      active = false;
-    };
-  }, [previewUrl, resource]);
 
   useEffect(() => {
     const handleFullscreenChange = () => {
@@ -188,29 +92,14 @@ export function ResourcePreviewModal({
   };
 
   if (!resource) return null;
-  const isPreviewable = Boolean(previewUrl && resource.fileFormat === 'pdf');
-  const currentPreview =
-    previewUrl && previewResult?.url === previewUrl
-      ? previewResult
-      : null;
-  const previewState = !isPreviewable
-    ? 'error'
-    : currentPreview?.state ?? 'loading';
+  const isPreviewable = Boolean(
+    previewUrl && resource.fileFormat === 'pdf' && resource.canPreview === true,
+  );
   const errorMessage = !isPreviewable
-    ? 'This item does not have a PDF available for preview.'
-    : currentPreview?.message;
-
-  // Resolve embeddable PDF preview URL
-  const getEmbedUrl = (rawUrl: string): string => {
-    if (!rawUrl) return '';
-    if (rawUrl.includes('mega.nz') || rawUrl.includes('mega.io')) {
-      return `/api/preview?url=${encodeURIComponent(rawUrl)}`;
-    }
-    if (rawUrl.includes('drive.google.com/file/d/')) {
-      return rawUrl.replace(/\/view(\?.*)?$/, '/preview');
-    }
-    return rawUrl;
-  };
+    ? resource.fileFormat !== 'pdf'
+      ? 'This item does not have a PDF available for preview.'
+      : 'You do not have permission to preview this resource.'
+    : null;
 
   return (
     <div
@@ -285,12 +174,7 @@ export function ResourcePreviewModal({
         </div>
 
         <div className="flex-1 min-h-0 bg-[var(--bg-elevated)] p-3 sm:p-5">
-          {previewState === 'loading' && (
-            <div className="flex h-full min-h-80 items-center justify-center font-mono text-sm text-[var(--text-sub)]">
-              Checking PDF access…
-            </div>
-          )}
-          {previewState === 'error' && (
+          {!isPreviewable && (
             <div
               className="flex h-full min-h-80 items-center justify-center rounded-xl border-2 border-[#F97316] bg-[#F97316]/10 p-6 text-center text-sm font-semibold text-[#F97316]"
               role="alert"
@@ -298,20 +182,13 @@ export function ResourcePreviewModal({
               {errorMessage}
             </div>
           )}
-          {previewState === 'ready' && previewUrl && (
-            <iframe
+          {isPreviewable && previewUrl && (
+            <PdfJsViewer
               key={previewUrl}
-              src={previewUrl}
-              title={`PDF preview: ${resource.title}`}
-              className="h-full min-h-80 w-full rounded-xl border-2 border-[var(--border-main)] bg-white"
-              allowFullScreen
-              onError={() => {
-                setPreviewResult({
-                  url: previewUrl,
-                  state: 'error',
-                  message: 'The PDF could not be displayed.',
-                });
-              }}
+              url={previewUrl}
+              className="h-full"
+              showFullscreen={false}
+              fullscreenTargetRef={modalContainerRef}
             />
           )}
         </div>

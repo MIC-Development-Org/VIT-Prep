@@ -2,6 +2,7 @@
 
 import React, { useState, useMemo } from 'react';
 import { motion } from 'framer-motion';
+import { useRouter } from 'next/navigation';
 import {
   Subject,
   Resource,
@@ -35,6 +36,7 @@ export function SubjectView({
   onReportResource,
   onOpenUploadForSubject,
 }: SubjectViewProps) {
+  const router = useRouter();
   const [selectedModule, setSelectedModule] = useState<number | 'all'>('all');
   const [selectedType, setSelectedType] = useState<ResourceType | 'all'>('all');
   const [selectedSlot, setSelectedSlot] = useState<string>('all');
@@ -539,17 +541,7 @@ export function SubjectView({
                           ) {
                             return;
                           }
-                          window.open(
-                            resourceDownloadPath(
-                              res.id,
-                              'PV',
-                              res.source === 'mongodb-dropbox'
-                                ? 'mongodb-dropbox'
-                                : 'mongodb-b2',
-                            ),
-                            '_blank',
-                            'noopener,noreferrer',
-                          );
+                          router.push(`/pdf/${encodeURIComponent(res.id)}`);
                         }}
                         disabled={
                           !isResourceId(res.id) ||

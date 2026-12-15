@@ -201,3 +201,57 @@ button:disabled {
   cursor: not-allowed;
   opacity: 0.5;
 }
+
+.pdfjs-page {
+  position: relative;
+  margin: 0 auto 1rem;
+  overflow: hidden;
+  background: #fff;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 25%);
+}
+
+.pdfjs-text-layer,
+.pdfjs-annotation-layer {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
+.pdfjs-text-layer {
+  line-height: 1;
+  opacity: 0.22;
+  text-size-adjust: none;
+  forced-color-adjust: none;
+  transform-origin: 0 0;
+  user-select: text;
+}
+
+.pdfjs-text-layer span {
+  position: absolute;
+  color: transparent;
+  white-space: pre;
+  cursor: text;
+  transform-origin: 0 0;
+}
+
+.pdfjs-text-layer mark[data-pdf-search] {
+  color: transparent;
+  background: var(--accent-primary);
+  opacity: 0.8;
+}
+
+.pdfjs-annotation-layer {
+  pointer-events: none;
+}
+
+.pdfjs-annotation-link {
+  position: absolute;
+  display: block;
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+.pdfjs-annotation-link:hover {
+  outline: 1px solid rgb(0 120 212 / 70%);
+  background: rgb(0 120 212 / 8%);
+}
