@@ -14,6 +14,7 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
     "db:migrate:mongodb": "tsx scripts/migrate-mongodb.ts",
+    "db:test:prepare-dropbox-pyqs": "tsx scripts/prepare-dropbox-pyqs-test.ts",
     "test:secondary-integration": "tsx scripts/test-secondary-api.ts",
     "test:authorization": "tsx --test tests/worker-authorization.test.ts tests/worker-authorization.integration.test.ts tests/guest-identity.test.ts tests/schema.test.ts tests/resource-url.test.ts tests/resource-access.test.ts tests/resource-source.test.ts"
   },
@@ -21,6 +22,8 @@
     "@auth/drizzle-adapter": "^1.11.1",
     "@auth/mongodb-adapter": "^3.11.3",
     "@aws-sdk/client-s3": "^3.1162.0",
+    "@silurus/ooxml": "0.91.2",
+    "@silurus/ooxml-opendocument": "0.91.2",
     "drizzle-orm": "^0.45.4",
     "dropbox": "^10.66.0",
     "fflate": "^0.8.4",

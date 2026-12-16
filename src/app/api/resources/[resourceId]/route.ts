@@ -9,6 +9,7 @@ import {
   type ResourceStatus,
 } from '@/lib/resource-access';
 import { isResourceId } from '@/lib/resource-url';
+import { deleteObject } from '@/lib/storage';
 
 type RouteContext = {
   params: Promise<{ resourceId: string }>;
@@ -430,10 +431,87 @@ export async function DELETE(request: Request, context: RouteContext) {
   if (body && Object.keys(body).length > 0) {
     return response({ error: 'Invalid resource deletion request.' }, 400);
   }
-  const transitionRequest = new Request(request.url, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', cookie: request.headers.get('cookie') ?? '' },
-    body: JSON.stringify({ action: 'delete' }),
-  });
-  return POST(transitionRequest, context);
+  let identity: RequesterIdentity;
+  try {
+    identity = await resolveRequesterIdentity(request);
+  } catch (error) {
+    console.error('Draft deletion identity lookup failed.', error);
+    return response({ error: 'Draft deletion is temporarily unavailable.' }, 503);
+  }
+  if (identity.kind !== 'user') {
+    return response({ error: 'Authentication required.' }, 401);
+  }
+
+  const { resourceId } = await context.params;
+  if (!isResourceId(resourceId)) {
+    return response({ error: 'Resource not found.' }, 404);
+  }
+
+  try {
+    const {
+      resourceFiles,
+      resourceFileVersions,
+      resourceReviewEvents,
+    } = await getCollections();
+    const resource = await resourceFiles.findOne({ id: resourceId });
+    if (!resource) return response({ error: 'Resource not found.' }, 404);
+    if (resource.uploaderId !== identity.id) {
+      return response({ error: 'Only the draft owner can delete this file.' }, 403);
+    }
+
+    const alreadyDeleting =
+      resource.status === 'DEL' && resource.deletedAt !== null;
+    if (!alreadyDeleting && resource.status !== 'DFT') {
+      return response({ error: 'Only drafts can be deleted.' }, 409);
+    }
+
+    if (!alreadyDeleting) {
+      const deletedAt = new Date();
+      const result = await resourceFiles.updateOne(
+        {
+          id: resourceId,
+          uploaderId: identity.id,
+          status: 'DFT',
+          currentVersion: resource.currentVersion,
+          deletedAt: null,
+        },
+        { $set: { status: 'DEL', visibility: 'UNP', deletedAt } },
+      );
+      if (result.modifiedCount !== 1) {
+        return response(
+          { error: 'Draft changed before it could be deleted; refresh and try again.' },
+          409,
+        );
+      }
+      await resourceReviewEvents.insertOne({
+        id: randomUUID(),
+        resourceId,
+        assignmentId: null,
+        actorId: identity.id,
+        targetUserId: null,
+        eventType: 'DELETED',
+        fromStatus: 'DFT',
+        toStatus: 'DEL',
+        resourceVersion: resource.currentVersion,
+        comment: null,
+        createdAt: deletedAt,
+      });
+    }
+
+    const versions = await resourceFileVersions
+      .find({ resourceId })
+      .toArray();
+    const objectKeys = new Set([
+      resource.objectKey,
+      ...versions.map((version) => version.objectKey),
+    ]);
+    await Promise.all([...objectKeys].map((objectKey) => deleteObject(objectKey)));
+    return response({ id: resourceId, deleted: true }, 200);
+  } catch (error) {
+    console.error('Draft deletion or uploaded-file cleanup failed.', error);
+    return response(
+      { error: 'Draft deletion is incomplete; retry it to finish file cleanup.' },
+      503,
+    );
+  }
 }

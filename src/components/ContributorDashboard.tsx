@@ -44,6 +44,7 @@ interface ContributorDashboardProps {
   onOpenUpload: () => void;
   onPreviewResource: (resource: Resource) => void;
   onSubmitForReview: (resourceId: string) => void;
+  onDeleteDraft: (resourceId: string) => Promise<void>;
   invitations: ReviewInvitation[];
   onRespondToInvitation: (
     invitation: ReviewInvitation,
@@ -58,6 +59,7 @@ export function ContributorDashboard({
   onOpenUpload,
   onPreviewResource,
   onSubmitForReview,
+  onDeleteDraft,
   invitations,
   onRespondToInvitation,
   onRequestReviewer,
@@ -391,13 +393,30 @@ export function ContributorDashboard({
                         {res.status === 'DFT' ? 'Submit for review' : 'Resubmit'}
                       </button>
                     ) : null}
+                    {res.status === 'DFT' && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (
+                            window.confirm(
+                              `Delete "${res.title}" and its uploaded file? This cannot be undone.`,
+                            )
+                          ) {
+                            void onDeleteDraft(res.id);
+                          }
+                        }}
+                        className="rounded-xl border border-red-300 px-3 py-2 text-xs font-semibold text-red-700 hover:bg-red-50"
+                      >
+                        Delete draft
+                      </button>
+                    )}
                     {(res.status === 'DFT' || res.status === 'CHG') && (
                       <label className="cursor-pointer rounded-xl border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700">
                         Replace file
                         <input
                           type="file"
                           className="sr-only"
-                          accept=".pdf,.ppt,.pptx,.doc,.docx,.png,.jpg,.jpeg,.webp"
+                          accept=".pdf,.ppt,.pptx,.doc,.docx,.xlsx,.odt,.odp,.ods,.png,.jpg,.jpeg,.webp"
                           onChange={(event) => {
                             const file = event.target.files?.[0];
                             if (file) onReplaceFile(res.id, file);

@@ -2,6 +2,14 @@ import { connection, NextResponse } from 'next/server';
 import { resolveRequesterIdentity } from '@/lib/requester-identity';
 import { getSecondaryDb, getSecondaryDropbox } from '@/lib/secondary-backends';
 import { isResourceId } from '@/lib/resource-url';
+import { fileFormatFromContentType } from '@/lib/file-formats';
+import {
+  hasValidFileSignature,
+  isAllowedContentType,
+  isValidFilename,
+  validateFileDetails,
+  MAX_FILE_SIZE,
+} from '@/lib/file-validation';
 import { serveSecondaryResourceFile } from '@/lib/secondary-resource-file';
 import type { SecondaryResourceRecord } from '@/lib/secondary-resource-types';
 
@@ -67,6 +75,19 @@ export async function POST(request: Request, context: RouteContext) {
       { status: 400, headers: noStoreHeaders() },
     );
   }
+  const replacementFileFormat = fileFormatFromContentType(file.type);
+  if (
+    !replacementFileFormat ||
+    !isValidFilename(file.name) ||
+    !isAllowedContentType(file.type) ||
+    validateFileDetails(file.name, file.type, file.size) ||
+    file.size > MAX_FILE_SIZE
+  ) {
+    return NextResponse.json(
+      { error: 'Invalid replacement file.' },
+      { status: 400, headers: noStoreHeaders() },
+    );
+  }
   try {
     const db = await getSecondaryDb();
     const collection = db.collection<SecondaryResourceRecord>('resources');
@@ -91,7 +112,21 @@ export async function POST(request: Request, context: RouteContext) {
         { status: 403, headers: noStoreHeaders() },
       );
     }
-    const bytes = Buffer.from(await file.arrayBuffer());
+    let bytes: Buffer;
+    try {
+      bytes = Buffer.from(await file.arrayBuffer());
+    } catch {
+      return NextResponse.json(
+        { error: 'Unable to read replacement file.' },
+        { status: 400, headers: noStoreHeaders() },
+      );
+    }
+    if (!hasValidFileSignature(bytes, file.type)) {
+      return NextResponse.json(
+        { error: 'Replacement file content does not match its content type.' },
+        { status: 400, headers: noStoreHeaders() },
+      );
+    }
     const dropbox = getSecondaryDropbox();
     const newPath = `${record.dropboxPath.replace(/\/[^/]+$/, '')}/v${record.currentVersion + 1}-${file.name.replace(/[^a-zA-Z0-9._-]+/g, '-')}`;
     await dropbox.filesUpload({
@@ -109,16 +144,7 @@ export async function POST(request: Request, context: RouteContext) {
           dropboxPath: newPath,
           contentType: file.type,
           contentLength: file.size,
-          fileFormat:
-            file.type === 'application/pdf'
-              ? 'pdf'
-              : file.type.includes('presentation') ||
-                  file.type.includes('powerpoint')
-                ? 'pptx'
-                : file.type.includes('document') ||
-                    file.type === 'application/msword'
-                  ? 'docx'
-                  : 'image',
+          fileFormat: replacementFileFormat,
           currentVersion: record.currentVersion + 1,
           updatedAt: new Date().toISOString(),
         },

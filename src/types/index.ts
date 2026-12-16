@@ -12,7 +12,20 @@ export type ResourceStatus =
   | 'ARC'
   | 'DEL';
 
-export type FileFormat = 'pdf' | 'pptx' | 'docx' | 'image';
+export type FileFormat =
+  | 'pdf'
+  | 'doc'
+  | 'docx'
+  | 'ppt'
+  | 'pptx'
+  | 'xls'
+  | 'xlsx'
+  | 'odt'
+  | 'odp'
+  | 'ods'
+  | 'image';
+
+export type OfficePreviewFormat = 'docx' | 'pptx' | 'xlsx' | 'odt' | 'odp' | 'ods';
 export type ThemeMode = 'dark' | 'light';
 
 export type ResourceSource = 'mongodb-b2' | 'mongodb-dropbox';

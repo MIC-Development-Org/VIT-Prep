@@ -141,6 +141,10 @@ export function UploadModal({
       'pptx',
       'doc',
       'docx',
+      'xlsx',
+      'odt',
+      'odp',
+      'ods',
       'png',
       'jpg',
       'jpeg',
@@ -150,13 +154,21 @@ export function UploadModal({
     if (!supportedExtensions.includes(ext || '')) {
       setSelectedFile(null);
       e.target.value = '';
-      setError('Unsupported file type. Please choose a PDF, PPT, DOC, or image file.');
+      setError(
+        'Unsupported file type. Choose PDF, DOC/DOCX, PPT/PPTX, XLSX, ODT/ODP/ODS, or an image.',
+      );
       return;
     }
 
     let format: FileFormat = 'pdf';
-    if (ext === 'pptx' || ext === 'ppt') format = 'pptx';
-    else if (ext === 'docx' || ext === 'doc') format = 'docx';
+    if (ext === 'ppt') format = 'ppt';
+    else if (ext === 'pptx') format = 'pptx';
+    else if (ext === 'doc') format = 'doc';
+    else if (ext === 'docx') format = 'docx';
+    else if (ext === 'xlsx') format = 'xlsx';
+    else if (ext === 'odt') format = 'odt';
+    else if (ext === 'odp') format = 'odp';
+    else if (ext === 'ods') format = 'ods';
     else if (['png', 'jpg', 'jpeg', 'webp'].includes(ext || '')) format = 'image';
 
     const sizeMB = (file.size / (1024 * 1024)).toFixed(1) + ' MB';
@@ -316,6 +328,7 @@ export function UploadModal({
         status: 'DFT',
         isVerified: false,
         isMine: true,
+        canPreview: true,
       };
 
       onUploadSuccess(newResource);
@@ -400,7 +413,7 @@ export function UploadModal({
                     ref={fileInputRef}
                     type="file"
                     onChange={handleFileChange}
-                    accept=".pdf,.ppt,.pptx,.doc,.docx,.png,.jpg,.jpeg,.webp"
+                    accept=".pdf,.ppt,.pptx,.doc,.docx,.xlsx,.odt,.odp,.ods,.png,.jpg,.jpeg,.webp"
                     className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
                   />
 

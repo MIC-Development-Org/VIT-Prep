@@ -5,21 +5,9 @@ import {
   canPerformResourceOperation,
   type ResourceStatus,
 } from '@/lib/resource-access';
-import { resourceDownloadPath } from '@/lib/resource-url';
+import { fileFormatFromContentType } from '@/lib/file-formats';
 import type { Resource } from '@/types';
-
-const FILE_FORMATS: Record<string, Resource['fileFormat']> = {
-  'application/pdf': 'pdf',
-  'application/msword': 'docx',
-  'application/vnd.openxmlformats-officedocument.wordprocessingml.document':
-    'docx',
-  'application/vnd.ms-powerpoint': 'pptx',
-  'application/vnd.openxmlformats-officedocument.presentationml.presentation':
-    'pptx',
-  'image/png': 'image',
-  'image/jpeg': 'image',
-  'image/webp': 'image',
-};
+import { resourceDownloadPath } from '@/lib/resource-url';
 const RESOURCE_STATUSES = new Set<ResourceStatus>([
   'DFT',
   'PND',
@@ -145,7 +133,7 @@ export async function GET(request: Request) {
       const uploader = userById.get(record.uploaderId);
       if (!catalog || !uploader) continue;
 
-      const fileFormat = FILE_FORMATS[record.contentType];
+      const fileFormat = fileFormatFromContentType(record.contentType);
       const status = RESOURCE_STATUSES.has(record.status)
         ? record.status
         : null;

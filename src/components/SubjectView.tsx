@@ -9,6 +9,7 @@ import {
   ResourceType,
 } from '@/types';
 import { isResourceId, resourceDownloadPath } from '@/lib/resource-url';
+import { isOfficePreviewFormat } from '@/lib/file-formats';
 import {
   FileTextIcon,
   CheckBadgeIcon,
@@ -522,7 +523,8 @@ export function SubjectView({
                         onClick={() => onPreviewResource(res)}
                         disabled={
                           !isResourceId(res.id) ||
-                          res.fileFormat !== 'pdf' ||
+                          (res.fileFormat !== 'pdf' &&
+                            !isOfficePreviewFormat(res.fileFormat)) ||
                           !res.canPreview
                         }
                         className="mic-btn-tactile inline-flex items-center gap-1.5 rounded-lg bg-[var(--bg-elevated)] px-3.5 py-1.5 font-mono text-xs font-extrabold text-[var(--text-main)] disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"

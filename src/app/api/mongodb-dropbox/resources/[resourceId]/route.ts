@@ -1,6 +1,6 @@
 import { connection, NextResponse } from 'next/server';
 import { resolveRequesterIdentity } from '@/lib/requester-identity';
-import { getSecondaryDb } from '@/lib/secondary-backends';
+import { getSecondaryDb, getSecondaryDropbox } from '@/lib/secondary-backends';
 import { isResourceId } from '@/lib/resource-url';
 import type { SecondaryResourceRecord } from '@/lib/secondary-resource-types';
 
@@ -185,6 +185,126 @@ export async function POST(request: Request, context: RouteContext) {
   }
 }
 
+export async function DELETE(request: Request, context: RouteContext) {
+  await connection();
+  let identity;
+  try {
+    identity = await resolveRequesterIdentity(request);
+  } catch (error) {
+    console.error('Secondary draft deletion identity lookup failed.', error);
+    return response(
+      { error: 'Draft deletion is temporarily unavailable.' },
+      503,
+    );
+  }
+  if (identity.kind !== 'user') {
+    return response({ error: 'Authentication required.' }, 401);
+  }
+
+  const { resourceId } = await context.params;
+  if (!isResourceId(resourceId)) {
+    return response({ error: 'Resource not found.' }, 404);
+  }
+
+  try {
+    const db = await getSecondaryDb();
+    const collection = db.collection<SecondaryResourceRecord>('resources');
+    const record = await collection.findOne({
+      _id: resourceId.toLowerCase(),
+    });
+    if (!record) return response({ error: 'Resource not found.' }, 404);
+    if (record.uploaderId !== identity.id) {
+      return response(
+        { error: 'Only the draft owner can delete this file.' },
+        403,
+      );
+    }
+
+    const alreadyDeleting =
+      record.status === 'DEL' && record.deletedAt !== null;
+    if (!alreadyDeleting && record.status !== 'DFT') {
+      return response({ error: 'Only drafts can be deleted.' }, 409);
+    }
+
+    if (!alreadyDeleting) {
+      const deletedAt = new Date().toISOString();
+      const result = await collection.updateOne(
+        {
+          _id: record._id,
+          uploaderId: identity.id,
+          status: 'DFT',
+          currentVersion: record.currentVersion,
+          deletedAt: null,
+        },
+        {
+          $set: {
+            status: 'DEL',
+            visibility: 'UNP',
+            deletedAt,
+            updatedAt: deletedAt,
+          },
+        },
+      );
+      if (result.modifiedCount !== 1) {
+        return response(
+          { error: 'Draft changed before it could be deleted; refresh and try again.' },
+          409,
+        );
+      }
+      await db.collection('reviewEvents').insertOne({
+        id: randomEventId(),
+        resourceId: record._id,
+        source: 'mongodb-dropbox',
+        actorId: identity.id,
+        eventType: 'DELETED',
+        fromStatus: 'DFT',
+        toStatus: 'DEL',
+        comment: null,
+        resourceVersion: record.currentVersion,
+        createdAt: deletedAt,
+      });
+    }
+
+    try {
+      await getSecondaryDropbox().filesDeleteV2({ path: record.dropboxPath });
+    } catch (error) {
+      if (!isDropboxPathNotFound(error)) throw error;
+    }
+    return response({ id: record._id, deleted: true }, 200);
+  } catch (error) {
+    console.error('Secondary draft deletion or Dropbox cleanup failed.', error);
+    return response(
+      { error: 'Draft deletion is incomplete; retry it to finish file cleanup.' },
+      503,
+    );
+  }
+}
+
 function randomEventId() {
   return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
+}
+
+function isDropboxPathNotFound(error: unknown): boolean {
+  if (!error || typeof error !== 'object') return false;
+  const candidate = error as {
+    status?: unknown;
+    error?: unknown;
+    error_summary?: unknown;
+  };
+  if (candidate.status !== 409) return false;
+  if (
+    typeof candidate.error_summary === 'string' &&
+    candidate.error_summary.includes('path/not_found')
+  ) {
+    return true;
+  }
+  if (!candidate.error || typeof candidate.error !== 'object') return false;
+  const details = candidate.error as {
+    path?: { '.tag'?: unknown };
+    error?: { path?: { '.tag'?: unknown } };
+  };
+  return (
+    details.path?.['.tag'] === 'not_found' ||
+    details.error?.path?.['.tag'] === 'not_found'
+  );
 }

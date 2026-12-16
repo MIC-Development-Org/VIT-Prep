@@ -10,6 +10,7 @@ import {
   MAX_FILE_SIZE,
   validateFileDetails,
 } from '@/lib/file-validation';
+import { fileFormatFromContentType } from '@/lib/file-formats';
 import { resourceDownloadPath } from '@/lib/resource-url';
 import {
   createObjectKey,
@@ -82,25 +83,6 @@ function formString(data: FormData, key: string, required = true) {
   if (values.length > 1 || (required && values.length !== 1)) return null;
   const value = values[0];
   return typeof value === 'string' ? value.trim() : required ? null : '';
-}
-
-function fileFormat(contentType: string): 'pdf' | 'pptx' | 'docx' | 'image' {
-  if (contentType === 'application/pdf') return 'pdf';
-  if (
-    contentType === 'application/vnd.ms-powerpoint' ||
-    contentType ===
-      'application/vnd.openxmlformats-officedocument.presentationml.presentation'
-  ) {
-    return 'pptx';
-  }
-  if (
-    contentType === 'application/msword' ||
-    contentType ===
-      'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
-  ) {
-    return 'docx';
-  }
-  return 'image';
 }
 
 async function removeUploadedObject(objectKey: string) {
@@ -227,6 +209,10 @@ export async function POST(request: Request) {
   ) {
     return jsonResponse({ error: 'Invalid upload details.' }, 400);
   }
+  const uploadedFileFormat = fileFormatFromContentType(file.type);
+  if (!uploadedFileFormat) {
+    return jsonResponse({ error: 'Unsupported file content type.' }, 400);
+  }
 
   let bytes: Buffer;
   try {
@@ -340,7 +326,7 @@ export async function POST(request: Request) {
       uploaderName: uploader.name || uploader.email,
       uploaderEmail: uploader.email,
       uploaderRegNo: '',
-      fileFormat: fileFormat(file.type),
+      fileFormat: uploadedFileFormat,
       fileSize: `${(file.size / (1024 * 1024)).toFixed(1)} MB`,
     },
     201,

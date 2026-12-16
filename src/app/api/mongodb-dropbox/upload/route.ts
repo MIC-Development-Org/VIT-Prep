@@ -16,8 +16,9 @@ import {
   validateFileDetails,
   MAX_FILE_SIZE,
 } from '@/lib/file-validation';
+import { fileFormatFromContentType } from '@/lib/file-formats';
 import type { SecondaryResourceRecord } from '@/lib/secondary-resource-types';
-import type { FileFormat, ResourceType } from '@/types';
+import type { ResourceType } from '@/types';
 import { connection } from 'next/server';
 
 function response(body: unknown, status: number) {
@@ -29,15 +30,6 @@ function response(body: unknown, status: number) {
       'Cloudflare-CDN-Cache-Control': 'no-store',
     },
   });
-}
-
-function fileFormat(contentType: string): FileFormat {
-  if (contentType === 'application/pdf') return 'pdf';
-  if (contentType === 'application/msword' ||
-      contentType === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document') return 'docx';
-  if (contentType === 'application/vnd.ms-powerpoint' ||
-      contentType === 'application/vnd.openxmlformats-officedocument.presentationml.presentation') return 'pptx';
-  return 'image';
 }
 
 export async function POST(request: Request) {
@@ -109,6 +101,10 @@ export async function POST(request: Request) {
   ) {
     return response({ error: 'Invalid upload details.' }, 400);
   }
+  const uploadedFileFormat = fileFormatFromContentType(file.type);
+  if (!uploadedFileFormat) {
+    return response({ error: 'Unsupported file content type.' }, 400);
+  }
 
   let bytes: Buffer;
   try {
@@ -171,7 +167,7 @@ export async function POST(request: Request) {
       dropboxPath,
       contentType: file.type,
       contentLength: file.size,
-      fileFormat: fileFormat(file.type),
+      fileFormat: uploadedFileFormat,
       status: 'DFT',
       visibility: 'UNP',
       deletedAt: null,

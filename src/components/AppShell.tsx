@@ -44,7 +44,19 @@ const RESOURCE_STATUSES: Resource['status'][] = [
   'ARC',
   'DEL',
 ];
-const FILE_FORMATS: Resource['fileFormat'][] = ['pdf', 'pptx', 'docx', 'image'];
+const FILE_FORMATS: Resource['fileFormat'][] = [
+  'pdf',
+  'doc',
+  'docx',
+  'ppt',
+  'pptx',
+  'xls',
+  'xlsx',
+  'odt',
+  'odp',
+  'ods',
+  'image',
+];
 
 function isResource(value: unknown): value is Resource {
   if (!value || typeof value !== 'object') return false;
@@ -439,6 +451,41 @@ export function AppShell({ initialSubject = null }: AppShellProps) {
     } catch (error) {
       setModerationError(
         error instanceof Error ? error.message : 'Unable to submit draft.',
+      );
+    }
+  };
+
+  const handleDeleteDraft = async (resourceId: string) => {
+    try {
+      const resource = resources.find((item) => item.id === resourceId);
+      if (!resource || resource.status !== 'DFT' || !resource.isMine) {
+        throw new Error('Only your drafts can be deleted.');
+      }
+      const endpoint =
+        resource.source === 'mongodb-dropbox'
+          ? `/api/mongodb-dropbox/resources/${resourceId}`
+          : `/api/resources/${resourceId}`;
+      const response = await fetch(endpoint, { method: 'DELETE' });
+      if (!response.ok) {
+        const result: unknown = await response.json();
+        const message =
+          result &&
+          typeof result === 'object' &&
+          'error' in result &&
+          typeof result.error === 'string'
+            ? result.error
+            : 'Unable to delete the draft and its uploaded file.';
+        throw new Error(message);
+      }
+      setResources((previous) =>
+        previous.filter((resourceItem) => resourceItem.id !== resourceId),
+      );
+      await refreshResources();
+    } catch (error) {
+      setModerationError(
+        error instanceof Error
+          ? error.message
+          : 'Unable to delete the draft and its uploaded file.',
       );
     }
   };
@@ -1161,6 +1208,7 @@ export function AppShell({ initialSubject = null }: AppShellProps) {
             onOpenUpload={handleOpenUpload}
             onPreviewResource={(res: Resource) => setPreviewResource(res)}
             onSubmitForReview={handleSubmitForReview}
+            onDeleteDraft={handleDeleteDraft}
             invitations={reviewInvitations}
             onRespondToInvitation={handleReviewInvitation}
             onRequestReviewer={handleRequestReviewer}

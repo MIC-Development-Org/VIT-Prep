@@ -3,7 +3,9 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Resource } from '@/types';
 import { isResourceId, resourceDownloadPath } from '@/lib/resource-url';
+import { isOfficePreviewFormat } from '@/lib/file-formats';
 import { PdfJsViewer } from './PdfJsViewer';
+import { OfficePreview } from './OfficePreview';
 
 // ==========================================
 // Embedded Icon Components for PDF Toolbar
@@ -92,12 +94,14 @@ export function ResourcePreviewModal({
   };
 
   if (!resource) return null;
+  const hasSupportedPreviewFormat =
+    resource.fileFormat === 'pdf' || isOfficePreviewFormat(resource.fileFormat);
   const isPreviewable = Boolean(
-    previewUrl && resource.fileFormat === 'pdf' && resource.canPreview === true,
+    previewUrl && hasSupportedPreviewFormat && resource.canPreview === true,
   );
   const errorMessage = !isPreviewable
-    ? resource.fileFormat !== 'pdf'
-      ? 'This item does not have a PDF available for preview.'
+    ? !hasSupportedPreviewFormat
+      ? 'This file format is not supported for preview.'
       : 'You do not have permission to preview this resource.'
     : null;
 
@@ -116,7 +120,7 @@ export function ResourcePreviewModal({
         }`}
       >
         {/* Top Header Bar */}
-        <div className="flex flex-wrap items-center justify-between gap-3 px-4 sm:px-6 py-3.5 border-b-2 border-[var(--border-main)] bg-[var(--bg-surface)]">
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 px-4 sm:px-6 py-3.5 border-b-2 border-[var(--border-main)] bg-[var(--bg-surface)]">
           <div className="flex items-center gap-3 min-w-0">
             <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#3B82F6]/15 text-[#3B82F6] border border-[#3B82F6]/40">
               <FileTextIcon className="w-5 h-5" />
@@ -173,7 +177,7 @@ export function ResourcePreviewModal({
           </div>
         </div>
 
-        <div className="flex-1 min-h-0 bg-[var(--bg-elevated)] p-3 sm:p-5">
+        <div className="flex-1 min-h-0 overflow-hidden bg-[var(--bg-elevated)] p-3 sm:p-5">
           {!isPreviewable && (
             <div
               className="flex h-full min-h-80 items-center justify-center rounded-xl border-2 border-[#F97316] bg-[#F97316]/10 p-6 text-center text-sm font-semibold text-[#F97316]"
@@ -183,17 +187,25 @@ export function ResourcePreviewModal({
             </div>
           )}
           {isPreviewable && previewUrl && (
-            <PdfJsViewer
-              key={previewUrl}
-              url={previewUrl}
-              className="h-full"
-              showFullscreen={false}
-              fullscreenTargetRef={modalContainerRef}
-            />
+            resource.fileFormat === 'pdf' ? (
+              <PdfJsViewer
+                key={previewUrl}
+                url={previewUrl}
+                className="h-full"
+                showFullscreen={false}
+                fullscreenTargetRef={modalContainerRef}
+              />
+            ) : isOfficePreviewFormat(resource.fileFormat) ? (
+              <OfficePreview
+                key={previewUrl}
+                url={previewUrl}
+                format={resource.fileFormat}
+              />
+            ) : null
           )}
         </div>
 
-        <div className="px-6 py-3 bg-[var(--bg-surface)] border-t-2 border-[var(--border-main)] flex flex-wrap items-center justify-between text-xs text-[var(--text-sub)]">
+        <div className="flex shrink-0 flex-wrap items-center justify-between border-t-2 border-[var(--border-main)] bg-[var(--bg-surface)] px-6 py-3 text-xs text-[var(--text-sub)]">
           <div className="flex items-center gap-3 font-mono">
             <span>
               Format: <strong className="uppercase text-[var(--text-main)]">{resource.fileFormat}</strong>

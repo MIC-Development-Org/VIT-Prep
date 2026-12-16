@@ -1,4 +1,5 @@
 import 'server-only';
+import { hasZipFileSignature } from '@/lib/file-formats';
 
 export const MAX_FILE_SIZE = 25 * 1024 * 1024;
 
@@ -8,6 +9,10 @@ export const ALLOWED_CONTENT_TYPES = [
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
   'application/vnd.ms-powerpoint',
   'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  'application/vnd.oasis.opendocument.text',
+  'application/vnd.oasis.opendocument.presentation',
+  'application/vnd.oasis.opendocument.spreadsheet',
   'image/png',
   'image/jpeg',
   'image/webp',
@@ -21,6 +26,10 @@ const extensionContentTypes: Record<string, AllowedContentType> = {
   docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
   ppt: 'application/vnd.ms-powerpoint',
   pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+  xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  odt: 'application/vnd.oasis.opendocument.text',
+  odp: 'application/vnd.oasis.opendocument.presentation',
+  ods: 'application/vnd.oasis.opendocument.spreadsheet',
   png: 'image/png',
   jpg: 'image/jpeg',
   jpeg: 'image/jpeg',
@@ -117,14 +126,11 @@ export function hasValidFileSignature(
     );
   }
   return (
-    (contentType ===
-      'application/vnd.openxmlformats-officedocument.wordprocessingml.document' ||
-      contentType ===
-        'application/vnd.openxmlformats-officedocument.presentationml.presentation') &&
-    bytes.length >= 4 &&
-    bytes[0] === 0x50 &&
-    bytes[1] === 0x4b &&
-    [0x03, 0x05, 0x07].includes(bytes[2]) &&
-    [0x04, 0x06, 0x08].includes(bytes[3])
-  );
+    contentType.startsWith(
+      'application/vnd.openxmlformats-officedocument.',
+    ) ||
+    contentType.startsWith('application/vnd.oasis.opendocument.')
+  )
+    ? hasZipFileSignature(bytes)
+    : false;
 }
