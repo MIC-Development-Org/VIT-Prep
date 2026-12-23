@@ -1,0 +1,24 @@
+name = "vitprep-b2-worker"
+main = "index.js"
+compatibility_date = "2023-09-04"
+workers_dev = false
+
+# Configure a same-domain route after the application origin and cache behavior
+# have been reviewed:
+# routes = [
+#   { pattern = "<app-domain>/api/upload/download/*", zone_name = "<zone>" },
+#   { pattern = "<app-domain>/resources/*", zone_name = "<zone>" },
+# ]
+
+[vars]
+B2_APPLICATION_KEY_ID = "0036bfb3f7361ef0000000001"
+B2_ENDPOINT = "s3.eu-central-003.backblazeb2.com"
+BUCKET_NAME = "mic-vitprep-storage-bucket"
+ALLOW_LIST_BUCKET = "false"
+RCLONE_DOWNLOAD = "false"
+VITPREP_AUTHORIZATION_URL = "https://localhost:3000/api/internal/worker/authorize"
+ALLOWED_HEADERS = ["range"]
+
+# BACKEND_URL is injected from the root .env by scripts/dev-all.sh.
+# Set B2_APPLICATION_KEY and VITPREP_AUTHORIZATION_TOKEN with Wrangler secrets.
+# Do not put either secret in this file.

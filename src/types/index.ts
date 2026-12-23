@@ -2,9 +2,45 @@ export type UserRole = 'student' | 'contributor' | 'moderator' | 'admin';
 
 export type ResourceType = 'Notes' | 'PPT' | 'Tutorial Sheet' | 'PYQ';
 
-export type ResourceStatus = 'PENDING' | 'APPROVED' | 'CHANGES_REQUESTED' | 'REJECTED';
+export type ResourceStatus =
+  | 'DFT'
+  | 'PND'
+  | 'APR'
+  | 'REJ'
+  | 'CHG'
+  | 'WDR'
+  | 'ARC'
+  | 'DEL';
 
-export type FileFormat = 'pdf' | 'pptx' | 'docx' | 'image';
+export type FileFormat =
+  | 'pdf'
+  | 'doc'
+  | 'docx'
+  | 'ppt'
+  | 'pptx'
+  | 'xls'
+  | 'xlsx'
+  | 'odt'
+  | 'odp'
+  | 'ods'
+  | 'image';
+
+export type OfficePreviewFormat = 'docx' | 'pptx' | 'xlsx' | 'odt' | 'odp' | 'ods';
+export type ThemeMode = 'dark' | 'light';
+
+export type ResourceSource = 'mongodb-b2' | 'mongodb-dropbox';
+export type LegacyResourceSource = 'mock' | 's3' | 'postgres-b2';
+export type ResourceSourceTag = ResourceSource | LegacyResourceSource;
+export type ResourceSourceFilter =
+  | 'all'
+  | ResourceSource
+  | LegacyResourceSource;
+
+export interface ResourceReference {
+  source: ResourceSource;
+  resourceId: string;
+}
+
 
 export interface SubjectModule {
   id: string;
@@ -22,6 +58,7 @@ export interface Subject {
   department: string;
   description: string;
   modules: SubjectModule[];
+  source?: ResourceSource;
 }
 
 export interface Resource {
@@ -45,6 +82,20 @@ export interface Resource {
   downloadCount: number;
   status: ResourceStatus;
   isVerified: boolean;
+  isMine?: boolean;
+  canPreview?: boolean;
+  canDownload?: boolean;
+  canReview?: boolean;
+  canClaimReview?: boolean;
+  canAssignReviewer?: boolean;
+  canManageReviewers?: boolean;
+  canRequestReviewer?: boolean;
+  source?: ResourceSourceTag;
+  hasPendingReviewerRequest?: boolean;
+  pendingReviewerRequestId?: string;
+  pendingReviewerRequestName?: string;
+  activeReviewerName?: string;
+  currentVersion?: number;
   moderatorNotes?: string;
   verifiedBy?: string;
   verifiedAt?: string;
@@ -54,10 +105,33 @@ export interface ModerationLog {
   id: string;
   resourceId: string;
   resourceTitle: string;
-  action: 'APPROVED' | 'REJECTED' | 'CHANGES_REQUESTED';
+  action: string;
   moderatorName: string;
   timestamp: string;
   reason?: string;
+  source?: ResourceSource;
+}
+
+export interface ReviewInvitation {
+  id: string;
+  resourceId: string;
+  title: string;
+  subjectCode: string;
+  moduleNumber: number;
+  invitedAt: string | null;
+  source?: ResourceSource;
+}
+
+export interface ResourceReviewEvent {
+  id: string;
+  eventType: string;
+  actorName: string | null;
+  targetUserName: string | null;
+  fromStatus: ResourceStatus | null;
+  toStatus: ResourceStatus | null;
+  resourceVersion: number;
+  comment: string | null;
+  createdAt: string;
 }
 
 export interface UserReport {
@@ -69,4 +143,5 @@ export interface UserReport {
   reportedBy: string;
   timestamp: string;
   resolved: boolean;
+  source?: ResourceSource;
 }

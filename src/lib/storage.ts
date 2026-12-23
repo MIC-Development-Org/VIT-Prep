@@ -9,7 +9,7 @@ import {
 } from '@aws-sdk/client-s3';
 import { randomUUID } from 'node:crypto';
 import { Readable } from 'node:stream';
-import type { AllowedContentType } from './file-validation';
+import type { AllowedContentType } from '@/lib/file-validation';
 
 let client: S3Client | undefined;
 
@@ -21,7 +21,13 @@ function getStorageConfig() {
     B2_KEY_ID,
     B2_APPLICATION_KEY,
   } = process.env;
-  if (!B2_ENDPOINT || !B2_REGION || !B2_BUCKET_NAME || !B2_KEY_ID || !B2_APPLICATION_KEY) {
+  if (
+    !B2_ENDPOINT ||
+    !B2_REGION ||
+    !B2_BUCKET_NAME ||
+    !B2_KEY_ID ||
+    !B2_APPLICATION_KEY
+  ) {
     throw new Error('Backblaze B2 storage is not configured.');
   }
   return {
@@ -73,24 +79,6 @@ export function createObjectKey(userId: string, filename: string): string {
   return `${objectKeyPrefix(userId)}${randomUUID()}-${safeFilename(filename)}`;
 }
 
-export function objectKeyMatchesFilename(objectKey: string, filename: string): boolean {
-  return objectKey.endsWith(`-${safeFilename(filename)}`);
-}
-
-export function isObjectKeyOwnedByUser(objectKey: string, userId: string): boolean {
-  const filename = objectKey.slice(objectKeyPrefix(userId).length);
-  return (
-    objectKey.startsWith(objectKeyPrefix(userId)) &&
-    /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}-[A-Za-z0-9._-]+$/i.test(
-      filename,
-    )
-  );
-}
-
-export function maskedDownloadPath(objectKey: string): string {
-  return `/api/upload/download/${objectKey.split('/').map(encodeURIComponent).join('/')}`;
-}
-
 export async function uploadObject(
   objectKey: string,
   body: Buffer,
@@ -115,7 +103,10 @@ export async function getObjectMetadata(objectKey: string) {
   );
 }
 
-export async function getObjectPrefix(objectKey: string, length = 32): Promise<Buffer> {
+export async function getObjectPrefix(
+  objectKey: string,
+  length = 32,
+): Promise<Buffer> {
   const config = getStorageConfig();
   const response = await getClient().send(
     new GetObjectCommand({
@@ -128,18 +119,27 @@ export async function getObjectPrefix(objectKey: string, length = 32): Promise<B
   return Buffer.from(await response.Body.transformToByteArray());
 }
 
-export async function getObjectStream(objectKey: string) {
+export async function getObjectStream(objectKey: string, range?: string) {
   const config = getStorageConfig();
   const response = await getClient().send(
-    new GetObjectCommand({ Bucket: config.bucket, Key: objectKey }),
+    new GetObjectCommand({
+      Bucket: config.bucket,
+      Key: objectKey,
+      Range: range,
+    }),
   );
   if (!response.Body) throw new Error('Stored object has no readable body.');
   const body = response.Body;
   const stream =
     body instanceof Readable
-      ? Readable.toWeb(body) as ReadableStream<Uint8Array>
+      ? (Readable.toWeb(body) as ReadableStream<Uint8Array>)
       : body.transformToWebStream();
-  return { stream, contentLength: response.ContentLength };
+  return {
+    stream,
+    contentLength: response.ContentLength,
+    contentRange: response.ContentRange,
+    acceptRanges: response.AcceptRanges,
+  };
 }
 
 export async function deleteObject(objectKey: string): Promise<void> {
