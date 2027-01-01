@@ -5,8 +5,29 @@
     {
       "idx": 0,
       "version": "7",
-      "when": 1793874102491,
-      "tag": "0000_silky_sue_storm",
+      "when": 1796510000000,
+      "tag": "0000_auth_resource_registry",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1796510001000,
+      "tag": "0001_resource_catalog",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796510002000,
+      "tag": "0002_resource_review_workflow",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1796510003000,
+      "tag": "0003_canonical_auth_tables",
       "breakpoints": true
     }
   ]

@@ -1,70 +1,222 @@
-import { eq } from 'drizzle-orm';
 import { NextResponse } from 'next/server';
-import { getDb } from '@/db/client';
-import { getAuthenticatedUser } from '@/lib/auth';
-import { uploadRecords } from '@/db/schema';
-import { getObjectStream, isMissingStorageObject } from '@/lib/storage';
+import { getCollections } from '@/db/client';
+import { resolveRequesterIdentity } from '@/lib/requester-identity';
+import { canPerformResourceOperation } from '@/lib/resource-access';
+import { isResourceId } from '@/lib/resource-url';
+import {
+  getObjectMetadata,
+  getObjectStream,
+  isMissingStorageObject,
+} from '@/lib/storage';
 
-export async function GET(
-  request: Request,
-  context: { params: Promise<{ objectKey: string[] }> },
-) {
-  const userId = await getAuthenticatedUser(request);
-  if (!userId) {
-    return NextResponse.json({ error: 'Authentication required.' }, { status: 401 });
+type DownloadContext = {
+  params: Promise<{ objectKey: string[] }>;
+};
+
+function noStoreHeaders(): Record<string, string> {
+  return {
+    'Cache-Control': 'private, no-store',
+    'CDN-Cache-Control': 'no-store',
+    'Cloudflare-CDN-Cache-Control': 'no-store',
+    'X-Content-Type-Options': 'nosniff',
+  };
+}
+
+function notFound() {
+  return new Response(null, { status: 404, headers: noStoreHeaders() });
+}
+
+function parseRange(range: string | null, size: number) {
+  if (!range) return { range: null, unsatisfiable: false };
+  const match = /^bytes=(\d*)-(\d*)$/i.exec(range.trim());
+  if (!match || (!match[1] && !match[2]) || size < 1) {
+    return { range: null, unsatisfiable: true };
+  }
+
+  let start: number;
+  let end: number;
+  if (!match[1]) {
+    const suffixLength = Number(match[2]);
+    if (!Number.isSafeInteger(suffixLength) || suffixLength < 1) {
+      return { range: null, unsatisfiable: true };
+    }
+    start = Math.max(size - suffixLength, 0);
+    end = size - 1;
+  } else {
+    start = Number(match[1]);
+    end = match[2] ? Number(match[2]) : size - 1;
+    if (
+      !Number.isSafeInteger(start) ||
+      !Number.isSafeInteger(end) ||
+      start >= size ||
+      start > end
+    ) {
+      return { range: null, unsatisfiable: true };
+    }
+    end = Math.min(end, size - 1);
+  }
+
+  return { range: `bytes=${start}-${end}`, unsatisfiable: false };
+}
+
+function contentDisposition(contentType: string, operation: 'PV' | 'DW') {
+  return contentType === 'application/pdf' && operation === 'PV'
+    ? 'inline'
+    : 'attachment; filename="resource"';
+}
+
+async function handleDownload(request: Request, context: DownloadContext) {
+  const requestUrl = new URL(request.url);
+  const query = [...requestUrl.searchParams.entries()];
+  const operation =
+    query.length === 0
+      ? 'PV'
+      : query.length === 1 &&
+          query[0][0] === 'operation' &&
+          query[0][1] === 'DW'
+        ? 'DW'
+        : null;
+  if (!operation) return notFound();
+
+  let identity;
+  try {
+    identity = await resolveRequesterIdentity(request);
+  } catch (error) {
+    console.error('Download identity lookup failed.', error);
+    return NextResponse.json(
+      { error: 'File access is temporarily unavailable.' },
+      { status: 503, headers: noStoreHeaders() },
+    );
   }
 
   const { objectKey: keyParts } = await context.params;
-  const objectKey = keyParts.join('/');
+  const requestedIdOrKey = keyParts.join('/');
+  if (!isResourceId(requestedIdOrKey)) return notFound();
+
   let record;
   try {
-    [record] = await getDb()
-      .select({
-        objectKey: uploadRecords.objectKey,
-        uploaderId: uploadRecords.uploaderId,
-        originalFilename: uploadRecords.originalFilename,
-        contentType: uploadRecords.contentType,
-        size: uploadRecords.size,
-        status: uploadRecords.status,
-      })
-      .from(uploadRecords)
-      .where(eq(uploadRecords.objectKey, objectKey))
-      .limit(1);
+    const { resourceFiles } = await getCollections();
+    record = await resourceFiles.findOne({ id: requestedIdOrKey });
   } catch (error) {
     console.error('Upload record lookup failed.', error);
-    return NextResponse.json({ error: 'File access is temporarily unavailable.' }, { status: 503 });
+    return NextResponse.json(
+      { error: 'File access is temporarily unavailable.' },
+      { status: 503, headers: noStoreHeaders() },
+    );
   }
 
-  if (!record) {
-    return NextResponse.json({ error: 'File not found.' }, { status: 404 });
+  if (!record) return notFound();
+  let activeReviewer = false;
+  if (identity.kind === 'user') {
+    try {
+      const { resourceReviewAssignments } = await getCollections();
+      const assignment = await resourceReviewAssignments.findOne(
+        {
+          resourceId: record.id,
+          reviewerId: identity.id,
+          resourceVersion: record.currentVersion,
+          assignmentStatus: 'ACTIVE',
+        },
+        { projection: { id: 1 } },
+      );
+      activeReviewer = Boolean(assignment);
+    } catch (error) {
+      console.error('Resource reviewer lookup failed.', error);
+      return NextResponse.json(
+        { error: 'File access is temporarily unavailable.' },
+        { status: 503, headers: noStoreHeaders() },
+      );
+    }
   }
-  if (record.uploaderId !== userId && record.status !== 'APPROVED') {
-    return NextResponse.json({ error: 'File not found.' }, { status: 404 });
+  if (
+    !canPerformResourceOperation(record, identity, operation, {
+      activeReviewer,
+    })
+  ) {
+    return notFound();
+  }
+
+  if (request.method === 'HEAD') {
+    try {
+      const metadata = await getObjectMetadata(record.objectKey);
+      return new Response(null, {
+        headers: {
+          ...noStoreHeaders(),
+          'Accept-Ranges': metadata.AcceptRanges ?? 'bytes',
+          'Content-Type': record.contentType,
+          'Content-Length': String(
+            metadata.ContentLength ?? record.contentLength,
+          ),
+          'Content-Disposition': contentDisposition(record.contentType, operation),
+        },
+      });
+    } catch (error) {
+      if (isMissingStorageObject(error)) return notFound();
+      console.error('B2 metadata lookup failed.', error);
+      return NextResponse.json(
+        { error: 'File could not be retrieved.' },
+        { status: 502, headers: noStoreHeaders() },
+      );
+    }
+  }
+
+  const requestedRange = parseRange(
+    request.headers.get('range'),
+    record.contentLength,
+  );
+  if (requestedRange.unsatisfiable) {
+    return new Response(null, {
+      status: 416,
+      headers: {
+        ...noStoreHeaders(),
+        'Accept-Ranges': 'bytes',
+        'Content-Range': `bytes */${record.contentLength}`,
+      },
+    });
   }
 
   try {
-    const { stream, contentLength } = await getObjectStream(record.objectKey);
-    const fallbackName = record.originalFilename
-      .replace(/[^\x20-\x7e]/g, '_')
-      .replace(/["\\;]/g, '_');
-    const encodedName = encodeURIComponent(record.originalFilename).replace(
-      /['()*]/g,
-      (character) => `%${character.charCodeAt(0).toString(16).toUpperCase()}`,
+    const object = await getObjectStream(
+      record.objectKey,
+      requestedRange.range ?? undefined,
     );
-    return new Response(stream, {
+    if (requestedRange.range && !object.contentRange) {
+      console.error('B2 did not honor the requested byte range.');
+      return NextResponse.json(
+        { error: 'File range could not be retrieved.' },
+        { status: 502, headers: noStoreHeaders() },
+      );
+    }
+
+    return new Response(object.stream, {
+      status: object.contentRange ? 206 : 200,
       headers: {
+        ...noStoreHeaders(),
+        'Accept-Ranges': object.acceptRanges ?? 'bytes',
         'Content-Type': record.contentType,
-        'Content-Length': String(contentLength ?? record.size),
-        'Content-Disposition': `attachment; filename="${fallbackName}"; filename*=UTF-8''${encodedName}`,
-        'Cache-Control': 'private, no-store',
-        'X-Content-Type-Options': 'nosniff',
+        'Content-Length': String(
+          object.contentLength ?? record.contentLength,
+        ),
+        'Content-Disposition': contentDisposition(record.contentType, operation),
+        ...(object.contentRange
+          ? { 'Content-Range': object.contentRange }
+          : {}),
       },
     });
   } catch (error) {
-    if (isMissingStorageObject(error)) {
-      return NextResponse.json({ error: 'File not found.' }, { status: 404 });
-    }
+    if (isMissingStorageObject(error)) return notFound();
     console.error('B2 object retrieval failed.', error);
-    return NextResponse.json({ error: 'File could not be retrieved.' }, { status: 502 });
+    return NextResponse.json(
+      { error: 'File could not be retrieved.' },
+      { status: 502, headers: noStoreHeaders() },
+    );
   }
+}
+
+export function GET(request: Request, context: DownloadContext) {
+  return handleDownload(request, context);
+}
+
+export function HEAD(request: Request, context: DownloadContext) {
+  return handleDownload(request, context);
 }

@@ -1,4 +1,5 @@
 import 'server-only';
+import { hasZipFileSignature } from '@/lib/file-formats';
 
 export const MAX_FILE_SIZE = 25 * 1024 * 1024;
 
@@ -8,6 +9,10 @@ export const ALLOWED_CONTENT_TYPES = [
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
   'application/vnd.ms-powerpoint',
   'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  'application/vnd.oasis.opendocument.text',
+  'application/vnd.oasis.opendocument.presentation',
+  'application/vnd.oasis.opendocument.spreadsheet',
   'image/png',
   'image/jpeg',
   'image/webp',
@@ -21,15 +26,23 @@ const extensionContentTypes: Record<string, AllowedContentType> = {
   docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
   ppt: 'application/vnd.ms-powerpoint',
   pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+  xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  odt: 'application/vnd.oasis.opendocument.text',
+  odp: 'application/vnd.oasis.opendocument.presentation',
+  ods: 'application/vnd.oasis.opendocument.spreadsheet',
   png: 'image/png',
   jpg: 'image/jpeg',
   jpeg: 'image/jpeg',
   webp: 'image/webp',
 };
 
-const OLE_SIGNATURE = Buffer.from([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]);
+const OLE_SIGNATURE = Buffer.from([
+  0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1,
+]);
 
-export function isAllowedContentType(value: string): value is AllowedContentType {
+export function isAllowedContentType(
+  value: string,
+): value is AllowedContentType {
   return ALLOWED_CONTENT_TYPES.includes(value as AllowedContentType);
 }
 
@@ -44,7 +57,10 @@ export function isValidFilename(value: unknown): value is string {
   );
 }
 
-export function contentTypeMatchesFilename(filename: string, contentType: string): boolean {
+export function contentTypeMatchesFilename(
+  filename: string,
+  contentType: string,
+): boolean {
   const extension = filename.split('.').pop()?.toLowerCase();
   return Boolean(extension && extensionContentTypes[extension] === contentType);
 }
@@ -61,7 +77,12 @@ export function validateFileDetails(
   if (!contentTypeMatchesFilename(filename, contentType)) {
     return 'Filename extension does not match the content type.';
   }
-  if (!Number.isSafeInteger(size) || (size as number) < 1 || (size as number) > MAX_FILE_SIZE) {
+  if (
+    typeof size !== 'number' ||
+    !Number.isSafeInteger(size) ||
+    size < 1 ||
+    size > MAX_FILE_SIZE
+  ) {
     return 'File size must be between 1 byte and 25 MB.';
   }
   return null;
@@ -72,7 +93,10 @@ export function hasValidFileSignature(
   contentType: AllowedContentType,
 ): boolean {
   if (contentType === 'application/pdf') {
-    return bytes.length >= 5 && Buffer.from(bytes.subarray(0, 5)).equals(Buffer.from('%PDF-'));
+    return (
+      bytes.length >= 5 &&
+      Buffer.from(bytes.subarray(0, 5)).equals(Buffer.from('%PDF-'))
+    );
   }
   if (contentType === 'image/png') {
     return (
@@ -102,14 +126,11 @@ export function hasValidFileSignature(
     );
   }
   return (
-    (contentType ===
-      'application/vnd.openxmlformats-officedocument.wordprocessingml.document' ||
-      contentType ===
-        'application/vnd.openxmlformats-officedocument.presentationml.presentation') &&
-    bytes.length >= 4 &&
-    bytes[0] === 0x50 &&
-    bytes[1] === 0x4b &&
-    [0x03, 0x05, 0x07].includes(bytes[2]) &&
-    [0x04, 0x06, 0x08].includes(bytes[3])
-  );
+    contentType.startsWith(
+      'application/vnd.openxmlformats-officedocument.',
+    ) ||
+    contentType.startsWith('application/vnd.oasis.opendocument.')
+  )
+    ? hasZipFileSignature(bytes)
+    : false;
 }

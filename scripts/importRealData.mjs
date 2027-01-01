@@ -106,7 +106,7 @@ merged.forEach((p, index) => {
       semester: 0, // No semester restriction (FFCS model)
       credits: 4,
       department: dept,
-      description: `Official curriculum syllabus and verified examination repository for ${courseCode}.`,
+      description: ``,
       modules: [
         { id: `${subjectId}-m1`, moduleNumber: 1, title: 'CAT 1 Syllabus (Modules 1 & 2)', topics: ['Foundational Concepts', 'Theory & Proofs', 'Standard Practice Problems'] },
         { id: `${subjectId}-m2`, moduleNumber: 2, title: 'Module 2 Topics', topics: ['Intermediate Analysis', 'Core Techniques', 'Problem Solving'] },
@@ -122,12 +122,12 @@ merged.forEach((p, index) => {
   else if (examType.toUpperCase().includes('FAT')) modNum = 5;
 
   const contributorKey = (courseCode + '_' + slot + '_' + examType).toUpperCase();
-  const contributor = contributorMap[contributorKey] || 'MIC Student Contributor';
+  const contributor = contributorMap[contributorKey] || 'Community Contributor';
 
   resources.push({
     id: `res-mic-${index + 1}`,
     title: `${courseCode} ${examType} (${year})${slot ? ' - Slot ' + slot : ''}`,
-    description: `Official authentic ${examType} question paper for ${courseCode} (${year}${slot ? ', Slot: ' + slot : ''}). Archived by MIC Department.`,
+    description: `${examType} question paper for ${courseCode} (${year}${slot ? ', Slot: ' + slot : ''}). Archived by MIC Department.`,
     subjectId: subjectId,
     subjectCode: courseCode,
     subjectName: subjectsMap[subjectId].name,
@@ -169,4 +169,4 @@ export const INITIAL_MODERATION_LOGS: ModerationLog[] = [];
 `;
 
 fs.writeFileSync('src/data/mockData.ts', outContent, 'utf8');
-console.log(`Success! Generated ${subjectsArray.length} subjects and ${resources.length} authentic resources with 0 mock entries.`);
+console.log(`Success! Generated ${subjectsArray.length} subjects and ${resources.length} resources with 0 mock entries.`);

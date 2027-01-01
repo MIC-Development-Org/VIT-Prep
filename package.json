@@ -7,20 +7,35 @@
   },
   "scripts": {
     "dev": "next dev --webpack",
+    "dev:lan": "next dev --webpack --hostname 0.0.0.0",
     "build": "next build --webpack",
     "start": "next start",
     "lint": "eslint",
     "db:generate": "drizzle-kit generate",
-    "db:migrate": "drizzle-kit migrate"
+    "db:migrate": "drizzle-kit migrate",
+    "db:migrate:mongodb": "tsx scripts/migrate-mongodb.ts",
+    "db:test:prepare-dropbox-pyqs": "tsx scripts/prepare-dropbox-pyqs-test.ts",
+    "test:secondary-integration": "tsx scripts/test-secondary-api.ts",
+    "test:authorization": "tsx --test tests/worker-authorization.test.ts tests/worker-authorization.integration.test.ts tests/guest-identity.test.ts tests/schema.test.ts tests/resource-url.test.ts tests/resource-access.test.ts tests/resource-source.test.ts"
   },
   "dependencies": {
+    "@auth/drizzle-adapter": "^1.11.1",
+    "@auth/mongodb-adapter": "^3.11.3",
     "@aws-sdk/client-s3": "^3.1162.0",
+    "@silurus/ooxml": "0.91.2",
+    "@silurus/ooxml-opendocument": "0.91.2",
     "drizzle-orm": "^0.45.4",
-    "megajs": "^1.3.10",
-    "next": "16.4.5",
+    "dropbox": "^10.66.0",
+    "fflate": "^0.8.4",
+    "framer-motion": "^15.0.2",
+    "mongodb": "^6.22.0",
+    "next": "16.5.0",
+    "next-auth": "^5.0.0-beta.32",
+    "pdfjs-dist": "^6.5.438",
     "postgres": "^3.4.8",
     "react": "19.3.0",
-    "react-dom": "19.3.0"
+    "react-dom": "19.3.0",
+    "tesseract.js": "^7.0.0"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4.3.4",
@@ -30,8 +45,9 @@
     "@types/react-dom": "^19",
     "drizzle-kit": "^0.31.11",
     "eslint": "^9",
-    "eslint-config-next": "16.4.5",
-    "tailwindcss": "^4.3.4",
+    "eslint-config-next": "16.5.0",
+    "tailwindcss": "^4",
+    "tsx": "^4.20.6",
     "typescript": "^5"
   },
   "overrides": {
